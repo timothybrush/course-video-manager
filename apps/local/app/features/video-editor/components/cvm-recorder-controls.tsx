@@ -1,6 +1,8 @@
 import { Button } from "@/components/ui/button";
 import { RotateCcwIcon, TriangleAlertIcon, XIcon } from "lucide-react";
 import { useContextSelector } from "use-context-selector";
+import { cn } from "@/lib/utils";
+import { useShownFilming } from "../hooks/use-shown-filming";
 import { VideoEditorContext } from "../video-editor-context";
 import { SilenceLengthToggle } from "./silence-length-toggle";
 import { ShortScreenStatus } from "./short-screen-status";
@@ -98,14 +100,17 @@ const CameraProblem = () => {
  * does: no Silence Length, and a status only when something is wrong.
  */
 export const CvmRecorderControls = (props: { quiet?: boolean }) => {
-  const filming = useContextSelector(VideoEditorContext, (ctx) => ctx.filming);
-  if (!filming) return <FilmingOffNote />;
+  const filming = useShownFilming();
+  if (!filming) return <FilmingOffNote invisible={filming === null} />;
   return <FilmingRecorderControls quiet={props.quiet} />;
 };
 
-const FilmingOffNote = () => (
+const FilmingOffNote = (props: { invisible: boolean }) => (
   <p
-    className="mt-2 text-center text-xs text-muted-foreground"
+    className={cn(
+      "mt-2 text-center text-xs text-muted-foreground",
+      props.invisible && "invisible"
+    )}
     data-testid="cvm-recorder-filming-off"
   >
     Filming is off: no recorder, Stream Deck or teleprompter is connected.
