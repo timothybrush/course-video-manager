@@ -1,6 +1,10 @@
 import { fromPartial } from "@total-typescript/shoehorn";
+import { page, userEvent } from "@vitest/browser/context";
+import { hydrateRoot } from "react-dom/client";
+import { renderToString } from "react-dom/server";
 import { createMemoryRouter, RouterProvider } from "react-router";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { useContextSelector } from "use-context-selector";
+import { afterEach, beforeEach, expect, it, onTestFinished, vi } from "vitest";
 import { render } from "vitest-browser-react";
 import { UploadProvider } from "@/features/upload-manager/upload-context";
 import {
@@ -11,11 +15,13 @@ import {
 import { delay } from "@/packages/clock";
 import { FakeEventSource } from "@/test-utils/fake-event-source";
 import type { VideoEditorLoaderData } from "@/services/video-editor-loader.server";
+import { CvmRecorderControls } from "./components/cvm-recorder-controls";
 import { FilmingToggle } from "./components/filming-toggle";
 import type { CvmRecorderMessage } from "./cvm-recorder-wire";
 import { FILMING_STORAGE_KEY, useFilming } from "./filming-toggle";
 import { useVideoEditorWiring } from "./use-video-editor-wiring";
 import { VideoEditor } from "./video-editor";
+import { VideoEditorContext } from "./video-editor-context";
 
 const VIDEO_ID = "v1";
 const RECORDER_EVENTS = `/api/videos/${VIDEO_ID}/recorder/events`;
@@ -52,13 +58,31 @@ const loaderData = (): VideoEditorLoaderData =>
     hasScript: false,
   });
 
+const PlaybackRate = () => (
+  <output aria-label="Playback rate">
+    {useContextSelector(VideoEditorContext, (ctx) => ctx.playbackRate)}
+  </output>
+);
+
 function EditRouteWiredAsTheAppDoes() {
   const [filming, setFilming] = useFilming();
   const wiring = useVideoEditorWiring(loaderData(), {
     filming,
     onFilmingChange: setFilming,
   });
-  return <VideoEditor {...wiring} replay layout={() => <FilmingToggle />} />;
+  return (
+    <VideoEditor
+      {...wiring}
+      replay
+      layout={() => (
+        <>
+          <FilmingToggle />
+          <CvmRecorderControls />
+          <PlaybackRate />
+        </>
+      )}
+    />
+  );
 }
 
 beforeEach(() => {
@@ -74,7 +98,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-const mount = () => {
+const editPage = () => {
   const router = createMemoryRouter([
     {
       path: "/",
@@ -85,7 +109,20 @@ const mount = () => {
       ),
     },
   ]);
-  return render(<RouterProvider router={router} />);
+  return <RouterProvider router={router} />;
+};
+
+const mount = () => render(editPage());
+
+const renderOnServer = (): string => {
+  const nothingStored = vi
+    .spyOn(Storage.prototype, "getItem")
+    .mockReturnValue(null);
+  try {
+    return renderToString(editPage());
+  } finally {
+    nothingStored.mockRestore();
+  }
 };
 
 const recorderStreamOpen = () => FakeEventSource.opened.has(RECORDER_EVENTS);
@@ -151,4 +188,43 @@ it("refuses to turn Filming off mid-Recording-Session, so the session is not sto
     url.includes("/recorder/stop")
   );
   expect(stops).toEqual([]);
+});
+
+it("the editor's keys work straight after the toggle is clicked", async () => {
+  const screen = mount();
+  await screen.getByRole("switch").click();
+
+  await userEvent.keyboard("l");
+
+  await expect
+    .element(screen.getByLabelText("Playback rate"))
+    .toHaveTextContent("2");
+});
+
+it("a reload with Filming on hydrates cleanly and never shows Filming off", async () => {
+  writeStored(FILMING_STORAGE_KEY, "true");
+  const recoverableErrors: string[] = [];
+  const container = document.createElement("div");
+  container.innerHTML = renderOnServer();
+  document.body.append(container);
+  const toggle = page.getByRole("switch", { includeHidden: true });
+  const filmingOffNote = page.getByTestId("cvm-recorder-filming-off");
+  await expect.element(toggle).not.toBeVisible();
+  await expect.element(filmingOffNote).not.toBeVisible();
+
+  const root = hydrateRoot(container, editPage(), {
+    onRecoverableError: (error) => void recoverableErrors.push(String(error)),
+  });
+  onTestFinished(() => {
+    root.unmount();
+    container.remove();
+  });
+
+  await expect.element(toggle).toBeVisible();
+  await expect.element(toggle).toHaveAttribute("aria-checked", "true");
+  await expect.element(filmingOffNote).not.toBeInTheDocument();
+  expect(recorderStreamOpen()).toBe(true);
+  expect(
+    recoverableErrors.filter((error) => /hydration failed/i.test(error))
+  ).toEqual([]);
 });
