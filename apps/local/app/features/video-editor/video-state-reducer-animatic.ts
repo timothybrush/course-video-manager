@@ -47,6 +47,8 @@ const EDITOR_SHORTCUT_ACTIONS: ReadonlySet<string> = new Set<
   "press-return",
   "press-arrow-left",
   "press-arrow-right",
+  "press-ctrl-arrow-left",
+  "press-ctrl-arrow-right",
   "press-arrow-up",
   "press-arrow-down",
   "press-alt-arrow-up",

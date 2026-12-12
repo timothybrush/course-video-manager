@@ -16,6 +16,7 @@ import {
   getShownItemAbove,
   getVisibleTimelineItems,
 } from "../video-editor-selectors";
+import { BrokenClipMockups } from "../section-review/broken-clip-mockups";
 import { ClipMockupItem } from "./clip-mockup-item";
 
 const edgeInsertionOf = (
@@ -138,6 +139,7 @@ export const ClipTimeline = () => {
   return (
     <div className="lg:flex-1 flex gap-2 h-full order-2 lg:order-1 overflow-y-auto">
       <div className="grid gap-4 w-full p-2 content-start">
+        <BrokenClipMockups />
         {clips.length === 0 && sessions.length === 0 && (
           <>
             <PreRecordingChecklist />

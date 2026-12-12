@@ -3,6 +3,7 @@ import { VideoEditor } from "@/features/video-editor/video-editor";
 import { ChapterPlanContext } from "@/features/chapter-learning-goals/chapter-learning-goals-context";
 import { EditorLayout } from "@/features/video-editor/components/editor-layout";
 import { useVideoEditorWiring } from "@/features/video-editor/use-video-editor-wiring";
+import { SectionReviewProvider } from "@/features/video-editor/section-review/section-review-context";
 import { useFilming } from "@/features/video-editor/filming-toggle";
 import {
   loadVideoEditor,
@@ -68,13 +69,18 @@ export const ComponentInner = (props: Route.ComponentProps) => {
 
   return (
     <ChapterPlanContext.Provider value={props.loaderData.chapterPlan}>
-      <VideoEditor
-        {...wiring}
-        replay
-        layout={({ sidePanel }) => (
-          <EditorLayout navigation={navigation} sidePanel={sidePanel} />
-        )}
-      />
+      <SectionReviewProvider
+        videoId={props.loaderData.video.id}
+        filming={filming}
+      >
+        <VideoEditor
+          {...wiring}
+          replay
+          layout={({ sidePanel }) => (
+            <EditorLayout navigation={navigation} sidePanel={sidePanel} />
+          )}
+        />
+      </SectionReviewProvider>
     </ChapterPlanContext.Provider>
   );
 };

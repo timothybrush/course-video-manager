@@ -404,6 +404,7 @@ export const VideoEditor = (props: VideoEditorProps) => {
       showLastFrameOfVideo: state.showLastFrameOfVideo,
       scrubSeekTime: state.scrubSeekTime,
       animatic: state.animatic,
+      playheadRestarts: state.playheadRestarts,
       dispatch,
 
       // Computed
