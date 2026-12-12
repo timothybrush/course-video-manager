@@ -637,7 +637,7 @@ describe("who opens Suggestions", () => {
       suggestionsOpenedBy({
         tabShowing: false,
         teleprompterConnected: true,
-        teleprompterView: "animatic",
+        teleprompterView: "timeline",
       })
     ).toBeNull();
     expect(

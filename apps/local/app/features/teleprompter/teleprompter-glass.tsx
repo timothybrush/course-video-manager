@@ -1,10 +1,10 @@
-import { AnimaticGlass } from "./animatic-glass";
 import { parseScriptBlocks, type ScriptBlock } from "./script-blocks";
 import { ScriptCodeBlock } from "./script-code-block";
 import { ScriptMarkdown } from "./script-markdown";
 import { SuggestionGlass } from "./suggestion-glass";
 import type { teleprompterSession } from "./teleprompter-session";
 import { TYPE, textStyle } from "./teleprompter-settings";
+import { TimelineGlass } from "./timeline-glass";
 
 export function TeleprompterGlass(props: { glass: teleprompterSession.Glass }) {
   const { setupInstructions, body } = props.glass;
@@ -16,8 +16,11 @@ export function TeleprompterGlass(props: { glass: teleprompterSession.Glass }) {
       <div className="relative min-h-0 flex-1">
         {body.kind === "suggestion" ? (
           <SuggestionGlass suggestion={body.suggestion} />
-        ) : body.kind === "animatic" ? (
-          <AnimaticGlass lines={body.lines} />
+        ) : body.kind === "timeline" ? (
+          <TimelineGlass
+            lines={body.lines}
+            insertionAnchorId={body.insertionAnchorId}
+          />
         ) : (
           <div className="flex h-full items-center justify-center px-12 text-center">
             <p className="max-w-md text-white/35">{body.message}</p>

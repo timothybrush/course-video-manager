@@ -371,6 +371,7 @@ export const VideoEditor = (props: VideoEditorProps) => {
     }),
     items: items,
     sessions: sessions,
+    insertionPoint: insertionPoint,
     playingClipId:
       state.runningState === "playing" ? (state.currentClipId ?? null) : null,
     suggestion: suggestions.teleprompterSuggestion,

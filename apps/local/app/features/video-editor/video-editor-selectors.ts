@@ -652,7 +652,7 @@ export const getClipMockupAfterInsertionPoint = (
     );
 };
 
-const indexAfterInsertionPoint = (
+export const indexAfterInsertionPoint = (
   items: TimelineItem[],
   insertionPoint: FrontendInsertionPoint
 ): number => {
