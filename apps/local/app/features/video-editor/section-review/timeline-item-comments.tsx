@@ -4,6 +4,7 @@ import {
   useCommentsByParent,
   type AnimaticCommentTarget,
 } from "@/features/animatic/animatic-comments";
+import { cn } from "@/lib/utils";
 import type { Chapter } from "../clip-state-reducer";
 import { useVisibleSectionReview } from "./section-review-context";
 
@@ -23,7 +24,10 @@ export const TimelineItemComments = (props: {
   return (
     <AnimaticCommentThread
       target={target}
-      className="absolute right-2 top-2 z-10"
+      className={cn(
+        "allow-keydown absolute right-2 z-10",
+        target.type === "chapter" ? "top-2" : "bottom-2"
+      )}
       open={review.commentsOpenOn === target.id}
       onOpenChange={(open) => review.onCommentsOpenOn(open ? target.id : null)}
     />

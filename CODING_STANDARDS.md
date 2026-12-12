@@ -346,7 +346,8 @@ component falls back to the revalidated loader data.
 
 Every Video page shortcut (`use-keyboard-shortcuts.ts`) is ported to the
 Animatic page wherever it has a meaning there, with the same meaning — except
-ARROW LEFT/RIGHT, which step the Animatic's playhead on purpose. A shortcut
+ARROW LEFT/RIGHT, which step the playhead (in the Video page too, in Section
+review). A shortcut
 added to the Video page gets the same decision at that moment. A new keyboard
 surface uses `app/hooks/should-ignore-keyboard-shortcut.ts` rather than its own
 input/Monaco/dialog test. Detail:

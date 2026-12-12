@@ -140,6 +140,7 @@ const ClipMockupStage = (props: {
         style={{ width: "100%", height: "100%" }}
         playbackRate={playbackRate}
         loop={false}
+        moveToBeginningWhenEnded={false}
         autoPlay={runningState === "playing"}
         controls={false}
         clickToPlay={false}
