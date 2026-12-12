@@ -124,12 +124,40 @@ export function resolveAnimaticStep(props: {
   frame: number;
   neighbours: AnimaticNeighbours;
 }): AnimaticStep {
-  const { segments, frame, neighbours } = props;
-  const index = segmentIndexAtFrame(segments, frame);
-  if (index < 0) return null;
+  const { segments, frame, level, delta, neighbours } = props;
+  const step = resolveCourseStep({
+    level,
+    delta,
+    index: segmentIndexAtFrame(segments, frame),
+    count: segments.length,
+    secondsIn: frame / ANIMATIC_FPS,
+    neighbours,
+  });
+  if (step?.type !== "item") return step;
+  const segment = segments[step.index];
+  return segment
+    ? { type: "seek", frame: segment.startFrame, playback: step.playback }
+    : null;
+}
+
+export type CourseStep =
+  | { type: "item"; index: number; playback: "keep" | "play" }
+  | { type: "open"; videoId: string; start: AnimaticStart }
+  | null;
+
+export function resolveCourseStep(props: {
+  level: "clip-mockup" | "section";
+  delta: -1 | 1;
+  index: number;
+  count: number;
+  secondsIn: number;
+  neighbours: AnimaticNeighbours;
+}): CourseStep {
+  const { index, count, neighbours } = props;
+  if (count === 0) return null;
   // The grace period: inside it, "back" means the thing before this one.
-  const inFirstSecond = index === 0 && frame < ANIMATIC_FPS;
-  const open = (videoId: string | null, start: AnimaticStart): AnimaticStep =>
+  const inFirstSecond = index <= 0 && props.secondsIn < 1;
+  const open = (videoId: string | null, start: AnimaticStart): CourseStep =>
     videoId === null ? null : { type: "open", videoId, start };
 
   if (props.level === "section") {
@@ -138,23 +166,18 @@ export function resolveAnimaticStep(props: {
       return open(neighbours.sectionStartVideoId, "first");
     }
     if (inFirstSecond) return open(neighbours.previousSectionVideoId, "first");
-    return { type: "seek", frame: 0, playback: "play" };
+    return { type: "item", index: 0, playback: "play" };
   }
 
   if (props.delta === 1) {
-    const next = segments[index + 1];
-    if (next) return { type: "seek", frame: next.startFrame, playback: "keep" };
+    if (index + 1 < count) {
+      return { type: "item", index: index + 1, playback: "keep" };
+    }
     return open(neighbours.nextVideoId, "first");
   }
-  if (index > 0) {
-    return {
-      type: "seek",
-      frame: segments[index - 1]!.startFrame,
-      playback: "keep",
-    };
-  }
+  if (index > 0) return { type: "item", index: index - 1, playback: "keep" };
   if (inFirstSecond) return open(neighbours.previousVideoId, "last");
-  return { type: "seek", frame: 0, playback: "keep" };
+  return { type: "item", index: 0, playback: "keep" };
 }
 
 /**

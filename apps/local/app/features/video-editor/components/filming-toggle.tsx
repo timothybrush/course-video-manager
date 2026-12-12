@@ -3,6 +3,7 @@ import { ClapperboardIcon } from "lucide-react";
 import { useContextSelector } from "use-context-selector";
 import { cn } from "@/lib/utils";
 import { holdsRecordingSession } from "../cvm-recorder-reducer";
+import { useSectionReview } from "../section-review/section-review-context";
 import { requestFilming } from "../filming-toggle";
 import { useCvmRecorderSelector } from "../use-cvm-recorder-selector";
 import { VideoEditorContext } from "../video-editor-context";
@@ -13,6 +14,14 @@ export const FilmingToggle = () => {
     VideoEditorContext,
     (ctx) => ctx.onFilmingChange
   );
+  const dispatch = useContextSelector(
+    VideoEditorContext,
+    (ctx) => ctx.dispatch
+  );
+  const hasClipMockups = useContextSelector(VideoEditorContext, (ctx) =>
+    ctx.items.some((item) => item.type === "clip-mockup")
+  );
+  const review = useSectionReview();
   const holds = useCvmRecorderSelector(holdsRecordingSession);
   const [refusal, setRefusal] = useState<string | null>(null);
   const refusalWhileHeld = holds ? refusal : null;
@@ -24,7 +33,14 @@ export const FilmingToggle = () => {
       !filming
     );
     setRefusal(next.refusal);
-    if (next.filming !== filming) onFilmingChange(next.filming);
+    if (next.filming === filming) return;
+    onFilmingChange(next.filming);
+    dispatch({
+      type: "filming-toggled",
+      filming: next.filming,
+      rememberedPlaybackRate:
+        hasClipMockups && review ? review.rememberedPlaybackRate : 1,
+    });
   };
 
   return (

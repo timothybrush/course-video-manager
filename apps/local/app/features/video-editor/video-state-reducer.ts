@@ -1,6 +1,15 @@
 import type { EffectReducer } from "use-effect-reducer";
 import { preloadedAround } from "./preloaded-clips";
 import type { FrontendId } from "./clip-state-reducer";
+import type { AnimaticNeighbours } from "@/features/animatic/animatic-course-walk";
+import {
+  chosenRate,
+  filmingToggled,
+  sectionReviewOpened,
+  stepPlayhead,
+  type SectionReviewAction,
+  type SectionReviewEffect,
+} from "./section-review/video-state-reducer-review";
 import {
   isDroppedWithoutReplay,
   isKeyOwnedByAnimatic,
@@ -25,6 +34,7 @@ export namespace videoStateReducer {
     runningState: RunningState;
     currentClipId: FrontendId | undefined;
     currentTimeInClip: number;
+    playheadRestarts: number;
     selectedClipsSet: Set<FrontendId>;
     playbackRate: number;
     /**
@@ -47,6 +57,7 @@ export namespace videoStateReducer {
 
   export type Effect =
     | AnimaticEffect
+    | SectionReviewEffect
     | {
         type: "archive-clips";
         clipIds: FrontendId[];
@@ -78,6 +89,7 @@ export namespace videoStateReducer {
 
   export type Action =
     | AnimaticAction
+    | SectionReviewAction
     | {
         type: "press-pause";
       }
@@ -615,11 +627,15 @@ const execForLastSelected = (
  *                  delete and re-transcribe
  * @param clipMockupIds - The Clip Mockups (subset of itemIds), which playback
  *                  walks along with the Clips
+ * @param courseWalk - The Videos around this one while the author reviews a
+ *                  Section, so LEFT and RIGHT step the playhead and walk on
+ *                  into them; `null` otherwise, so they move the selection
  */
 export const makeVideoEditorReducer = (
   itemIds: FrontendId[],
   clipIds: FrontendId[],
-  clipMockupIds: FrontendId[] = []
+  clipMockupIds: FrontendId[] = [],
+  courseWalk: AnimaticNeighbours | null = null
 ): EffectReducer<
   videoStateReducer.State,
   videoStateReducer.Action,
@@ -658,9 +674,19 @@ export const makeVideoEditorReducer = (
         return { ...state, selectedClipsSet: new Set([lastItem]) };
       }
       case "press-l":
-        return pressRateKey(state, 2);
+        return chosenRate(pressRateKey(state, 2), courseWalk, exec);
       case "press-k":
-        return pressRateKey(state, 1);
+        return chosenRate(pressRateKey(state, 1), courseWalk, exec);
+      case "playback-rate-chosen":
+        return chosenRate(
+          { ...state, playbackRate: action.playbackRate },
+          courseWalk,
+          exec
+        );
+      case "filming-toggled":
+        return filmingToggled(state, action);
+      case "section-review-opened":
+        return sectionReviewOpened(timeline, state, action);
       case "press-pause":
         return { ...state, runningState: "paused" };
       case "press-play":
@@ -687,11 +713,16 @@ export const makeVideoEditorReducer = (
         return { ...state, currentTimeInClip: action.time };
       case "clip-finished":
         return clipFinished(timeline, state);
-      case "press-arrow-up":
       case "press-arrow-left":
+      case "press-arrow-right":
+      case "press-ctrl-arrow-left":
+      case "press-ctrl-arrow-right":
+        return courseWalk
+          ? stepPlayhead(timeline, state, action.type, courseWalk, exec)
+          : pressArrow(timeline, state, action.type.endsWith("left") ? -1 : 1);
+      case "press-arrow-up":
         return pressArrow(timeline, state, -1);
       case "press-arrow-down":
-      case "press-arrow-right":
         return pressArrow(timeline, state, 1);
       case "delete-clip":
         return deleteClip(timeline, state, action, exec);

@@ -32,6 +32,13 @@ const toAnimaticClipMockup = (
   speechStartSeconds: mockup.speechStartSeconds,
 });
 
+export const animaticClipMockupsOf = (
+  items: readonly TimelineItem[]
+): AnimaticClipMockup[] =>
+  items
+    .flatMap((item) => (item.type === "clip-mockup" ? [item] : []))
+    .map((mockup, index) => toAnimaticClipMockup(mockup, index + 1));
+
 const segmentOf = (
   mockup: ClipMockupOnTimeline,
   position: number

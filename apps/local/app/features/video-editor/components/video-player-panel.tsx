@@ -21,6 +21,7 @@ import {
   getSelectedClipMockup,
   getHasPlayableItems,
 } from "../video-editor-selectors";
+import { SectionReviewBar } from "../section-review/section-review-bar";
 import { ClipMockupPlayer } from "./clip-mockup-player";
 import { MonitorSpeaker, VideoOffIcon, Workflow } from "lucide-react";
 import { diagramChannel } from "@/lib/diagram-protocol";
@@ -92,6 +93,10 @@ export const VideoPlayerPanel = () => {
   const scrubSeekTime = useContextSelector(
     VideoEditorContext,
     (ctx) => ctx.scrubSeekTime
+  );
+  const playheadRestarts = useContextSelector(
+    VideoEditorContext,
+    (ctx) => ctx.playheadRestarts
   );
   const dispatch = useContextSelector(
     VideoEditorContext,
@@ -214,6 +219,7 @@ export const VideoPlayerPanel = () => {
                       onUpdateCurrentTime={onUpdateCurrentTime}
                       playbackRate={playbackRate}
                       scrubSeekTime={scrubSeekTime}
+                      playheadRestarts={playheadRestarts}
                       overlaysByClipId={overlaysByClipId}
                       footageNotFound={footageNotFound}
                       previewGainDb={previewGainDb}
@@ -232,6 +238,7 @@ export const VideoPlayerPanel = () => {
             )}
           </div>
 
+          <SectionReviewBar />
           <CvmRecorderControls />
 
           {showScrubSlider && currentClip?.type === "on-database" && (

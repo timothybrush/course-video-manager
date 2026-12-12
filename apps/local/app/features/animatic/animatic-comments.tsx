@@ -90,6 +90,24 @@ function useCommentsOn(target: AnimaticCommentTarget) {
   return useContext(AnimaticCommentsContext).get(target.id) ?? NO_COMMENTS;
 }
 
+export const commentMenuItems = (count: number, onComment: () => void) =>
+  ({
+    open: [
+      count > 0 && {
+        label: `View Comments (${count})`,
+        icon: MessageSquare,
+        onSelect: onComment,
+      },
+    ],
+    create: [
+      count === 0 && {
+        label: "Add Comment",
+        icon: MessageSquarePlus,
+        onSelect: onComment,
+      },
+    ],
+  }) satisfies ActionMenuGroups;
+
 /**
  * A right-click menu over anything that shows a Clip Mockup. Its one item
  * opens the Clip Mockup's comment thread, which the caller holds open through
@@ -106,7 +124,6 @@ export function AnimaticCommentContextMenu(props: {
 }) {
   const comments = useCommentsOn(props.target);
   const videoId = useVideoIdParam();
-  const count = comments.length;
   return (
     <ContextMenu onOpenChange={props.onOpenChange}>
       <ContextMenuTrigger asChild disabled={props.disabled}>
@@ -118,22 +135,7 @@ export function AnimaticCommentContextMenu(props: {
         menu="context"
         onCloseAutoFocus={(e) => e.preventDefault()}
         entity={{ type: props.target.type, id: props.target.id, videoId }}
-        groups={{
-          open: [
-            count > 0 && {
-              label: `View Comments (${count})`,
-              icon: MessageSquare,
-              onSelect: props.onComment,
-            },
-          ],
-          create: [
-            count === 0 && {
-              label: "Add Comment",
-              icon: MessageSquarePlus,
-              onSelect: props.onComment,
-            },
-          ],
-        }}
+        groups={commentMenuItems(comments.length, props.onComment)}
       />
     </ContextMenu>
   );

@@ -6,10 +6,7 @@ import {
   type AnimaticCompositionProps,
 } from "@/features/animatic/animatic-composition";
 import { useAnimaticAudioPrefetch } from "@/features/animatic/animatic-audio-prefetch";
-import {
-  useAnimaticSubtitleStyle,
-  useAnimaticSubtitles,
-} from "@/features/animatic/animatic-subtitles";
+import { usePlayerSubtitles } from "../section-review/section-review-context";
 import { ANIMATIC_FPS } from "@/features/animatic/animatic-timeline";
 import {
   clipMockupAudioPrefetch,
@@ -25,6 +22,10 @@ export const ClipMockupPlayer = () => {
   const currentClipId = useContextSelector(
     VideoEditorContext,
     (ctx) => ctx.currentClipId
+  );
+  const playheadRestarts = useContextSelector(
+    VideoEditorContext,
+    (ctx) => ctx.playheadRestarts
   );
   const current = useMemo(
     () => getCurrentClipMockup(items, currentClipId),
@@ -49,7 +50,10 @@ export const ClipMockupPlayer = () => {
         <img key={url} src={url} alt="" hidden />
       ))}
       {current && (
-        <ClipMockupStage key={current.mockup.frontendId} {...current} />
+        <ClipMockupStage
+          key={`${current.mockup.frontendId}:${playheadRestarts}`}
+          {...current}
+        />
       )}
     </>
   );
@@ -75,8 +79,11 @@ const ClipMockupStage = (props: {
     VideoEditorContext,
     (ctx) => ctx.onClipFinished
   );
-  const [showSubtitles] = useAnimaticSubtitles();
-  const [subtitleStyle] = useAnimaticSubtitleStyle();
+  const onUpdateCurrentTime = useContextSelector(
+    VideoEditorContext,
+    (ctx) => ctx.onUpdateCurrentTime
+  );
+  const { showSubtitles, style: subtitleStyle } = usePlayerSubtitles();
   const playerRef = useRef<PlayerRef>(null);
 
   const playback = useMemo(
@@ -104,6 +111,15 @@ const ClipMockupStage = (props: {
   useEffect(() => {
     const player = playerRef.current;
     if (!player) return;
+    const onTimeUpdate = (event: { detail: { frame: number } }) =>
+      onUpdateCurrentTime(event.detail.frame / ANIMATIC_FPS);
+    player.addEventListener("timeupdate", onTimeUpdate);
+    return () => player.removeEventListener("timeupdate", onTimeUpdate);
+  }, [onUpdateCurrentTime]);
+
+  useEffect(() => {
+    const player = playerRef.current;
+    if (!player) return;
     if (runningState === "playing") player.play();
     else player.pause();
   }, [runningState]);
@@ -124,6 +140,7 @@ const ClipMockupStage = (props: {
         style={{ width: "100%", height: "100%" }}
         playbackRate={playbackRate}
         loop={false}
+        moveToBeginningWhenEnded={false}
         autoPlay={runningState === "playing"}
         controls={false}
         clickToPlay={false}

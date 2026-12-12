@@ -537,7 +537,29 @@ const createClipOperationsUnwrapped = (db: Database) => {
     return { success: true };
   });
 
+  const listClipSecondsByVideoIds = Effect.fn("listClipSecondsByVideoIds")(
+    function* (videoIds: readonly string[]) {
+      if (videoIds.length === 0) return [];
+      return yield* makeDbCall(() =>
+        db
+          .select({
+            videoId: clips.videoId,
+            seconds: sql<number>`sum(${clips.sourceEndTime} - ${clips.sourceStartTime})::double precision`,
+          })
+          .from(clips)
+          .where(
+            and(
+              inArray(clips.videoId, [...videoIds]),
+              eq(clips.archived, false)
+            )
+          )
+          .groupBy(clips.videoId)
+      );
+    }
+  );
+
   return {
+    listClipSecondsByVideoIds,
     getClipById,
     getClipWithRecordingSession,
     getClipsByIds,

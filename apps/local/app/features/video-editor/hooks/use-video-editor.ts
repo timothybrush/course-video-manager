@@ -9,6 +9,10 @@ import type {
 import { useDeepLinkFocus } from "@/features/entity-links/use-deep-link-focus";
 import { editorDeepLinkCandidates } from "../deep-link-candidates";
 import {
+  useOpenSectionReview,
+  useSectionReviewState,
+} from "../section-review/use-section-review-state";
+import {
   makeVideoEditorReducer,
   type videoStateReducer,
 } from "../video-state-reducer";
@@ -35,6 +39,7 @@ export const useVideoEditor = (props: {
   /** Whether the layout plays Clips back (`videoStateReducer.State.replay`). */
   replay: boolean;
 }) => {
+  const review = useSectionReviewState(props.items, props.replay);
   const [state, dispatch] = useEffectReducer<
     videoStateReducer.State,
     videoStateReducer.Action,
@@ -45,13 +50,15 @@ export const useVideoEditor = (props: {
       props.clips.map((clip) => clip.frontendId),
       props.items.flatMap((item) =>
         item.type === "clip-mockup" ? [item.frontendId] : []
-      )
+      ),
+      review.courseWalk
     ),
     {
       showLastFrameOfVideo: true,
       runningState: "paused",
       currentClipId: props.clips[0]?.frontendId,
       currentTimeInClip: 0,
+      playheadRestarts: 0,
       selectedClipsSet: new Set<FrontendId>(),
       clipIdsPreloaded: new Set<FrontendId>(
         [props.clips[0]?.frontendId, props.clips[1]?.frontendId].filter(
@@ -90,8 +97,11 @@ export const useVideoEditor = (props: {
       "stop-recording": () => {
         props.onStopRecording();
       },
+      ...review.effects,
     }
   );
+
+  useOpenSectionReview(review.review, dispatch);
 
   // The Clips live in the route's clip-state reducer; report each change so
   // this reducer can let go of a Clip that has left the timeline.

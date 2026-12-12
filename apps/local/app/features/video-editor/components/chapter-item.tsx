@@ -6,6 +6,11 @@ import { ChapterDivider } from "./chapter-divider";
 import { InsertionPointWithSession } from "./insertion-point-with-session";
 import { useContextSelector } from "use-context-selector";
 import { VideoEditorContext } from "../video-editor-context";
+import {
+  TimelineItemComments,
+  chapterCommentTarget,
+  useTimelineItemCommentMenu,
+} from "../section-review/timeline-item-comments";
 import { timelineItemMenuGroups } from "./timeline-item-menu";
 import { getChapterPercentComplete } from "../video-editor-selectors";
 import { useChapterPlan } from "@/features/chapter-learning-goals/chapter-learning-goals-context";
@@ -65,47 +70,50 @@ export const ChapterItem = (props: {
       {...(props.chapter.type === "chapter-on-database" &&
         deepLinkAnchor(props.chapter.databaseId))}
     >
-      <ContextMenu>
-        <ContextMenuTrigger asChild>
-          <ChapterDivider
-            name={props.chapter.name}
-            isSelected={isSelected}
-            isCollapsed={props.isCollapsed}
-            onToggleCollapse={props.onToggleCollapse}
-            percentComplete={percentComplete}
-            onClick={(e) => {
-              // If already selected and clicked again (without modifiers),
-              // play from the next clip after this section
-              if (
-                !e.ctrlKey &&
-                !e.shiftKey &&
-                selectedClipsSet.has(props.chapter.frontendId) &&
-                selectedClipsSet.size === 1
-              ) {
+      <div className="group relative">
+        <ContextMenu>
+          <ContextMenuTrigger asChild>
+            <ChapterDivider
+              name={props.chapter.name}
+              isSelected={isSelected}
+              isCollapsed={props.isCollapsed}
+              onToggleCollapse={props.onToggleCollapse}
+              percentComplete={percentComplete}
+              onClick={(e) => {
+                // If already selected and clicked again (without modifiers),
+                // play from the next clip after this section
+                if (
+                  !e.ctrlKey &&
+                  !e.shiftKey &&
+                  selectedClipsSet.has(props.chapter.frontendId) &&
+                  selectedClipsSet.size === 1
+                ) {
+                  dispatch({
+                    type: "play-from-chapter",
+                    chapterId: props.chapter.frontendId,
+                  });
+                  return;
+                }
                 dispatch({
-                  type: "play-from-chapter",
-                  chapterId: props.chapter.frontendId,
+                  type: "click-clip",
+                  clipId: props.chapter.frontendId,
+                  ctrlKey: e.ctrlKey,
+                  shiftKey: e.shiftKey,
                 });
-                return;
-              }
-              dispatch({
-                type: "click-clip",
-                clipId: props.chapter.frontendId,
-                ctrlKey: e.ctrlKey,
-                shiftKey: e.shiftKey,
-              });
-            }}
+              }}
+            />
+          </ContextMenuTrigger>
+          <ChapterMenuContent
+            chapter={props.chapter}
+            isFirstItem={props.isFirstItem}
+            isLastItem={props.isLastItem}
+            onEditChapter={props.onEditChapter}
+            onAddChapterBefore={props.onAddChapterBefore}
+            onAddChapterAfter={props.onAddChapterAfter}
           />
-        </ContextMenuTrigger>
-        <ChapterMenuContent
-          chapter={props.chapter}
-          isFirstItem={props.isFirstItem}
-          isLastItem={props.isLastItem}
-          onEditChapter={props.onEditChapter}
-          onAddChapterBefore={props.onAddChapterBefore}
-          onAddChapterAfter={props.onAddChapterAfter}
-        />
-      </ContextMenu>
+        </ContextMenu>
+        <TimelineItemComments target={chapterCommentTarget(props.chapter)} />
+      </div>
       {props.chapter.type === "chapter-on-database" && (
         <ChapterGoals chapterId={props.chapter.databaseId} />
       )}
@@ -169,16 +177,19 @@ const ChapterMenuContent = (props: {
     VideoEditorContext,
     (ctx) => ctx.modalDispatch
   );
+  const comments = useTimelineItemCommentMenu(chapterCommentTarget(chapter));
 
   return (
     <EntityMenuContent
       menu="context"
+      onCloseAutoFocus={comments.onCloseAutoFocus}
       entity={
         chapter.type === "chapter-on-database"
           ? { type: "chapter", id: chapter.databaseId, videoId }
           : null
       }
       groups={timelineItemMenuGroups({
+        comments: comments.items,
         onRename: props.onEditChapter,
         onInsert: (position) =>
           onSetInsertionPoint(position, chapter.frontendId),

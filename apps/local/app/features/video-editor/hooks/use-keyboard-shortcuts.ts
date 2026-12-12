@@ -20,9 +20,13 @@ export function useKeyboardShortcuts(
         e.preventDefault();
         dispatch({ type: "press-return" });
       } else if (e.key === "ArrowLeft") {
-        dispatch({ type: "press-arrow-left" });
+        dispatch({
+          type: e.ctrlKey ? "press-ctrl-arrow-left" : "press-arrow-left",
+        });
       } else if (e.key === "ArrowRight") {
-        dispatch({ type: "press-arrow-right" });
+        dispatch({
+          type: e.ctrlKey ? "press-ctrl-arrow-right" : "press-arrow-right",
+        });
       } else if (e.key === "ArrowUp") {
         e.preventDefault();
         if (e.altKey) {

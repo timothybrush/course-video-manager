@@ -18,6 +18,7 @@ import {
   getHasPlayableItems,
   getShowScrubSlider as getShowScrubSliderSelector,
 } from "../video-editor-selectors";
+import { SectionReviewBar } from "../section-review/section-review-bar";
 import { ClipMockupPlayer } from "./clip-mockup-player";
 import { formatDuration } from "@/lib/format-duration";
 import { ListPlusIcon, VideoOffIcon } from "lucide-react";
@@ -83,6 +84,10 @@ export const PortraitStudioPanel = () => {
   const scrubSeekTime = useContextSelector(
     VideoEditorContext,
     (ctx) => ctx.scrubSeekTime
+  );
+  const playheadRestarts = useContextSelector(
+    VideoEditorContext,
+    (ctx) => ctx.playheadRestarts
   );
   const dispatch = useContextSelector(
     VideoEditorContext,
@@ -184,6 +189,7 @@ export const PortraitStudioPanel = () => {
                   onUpdateCurrentTime={onUpdateCurrentTime}
                   playbackRate={playbackRate}
                   scrubSeekTime={scrubSeekTime}
+                  playheadRestarts={playheadRestarts}
                   overlaysByClipId={shortOverlays}
                   footageNotFound={footageNotFound}
                   previewGainDb={previewGainDb}
@@ -214,6 +220,7 @@ export const PortraitStudioPanel = () => {
       </div>
 
       <div className="shrink-0">
+        <SectionReviewBar />
         <CvmRecorderControls />
       </div>
 

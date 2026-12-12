@@ -55,6 +55,7 @@ export const PreloadableClip = (props: {
   /** The Video's format: a CVM-recorder Clip's Scene Layer is drawn in it. */
   videoFormat: VideoFormat;
   scrubSeekTime: number | undefined;
+  restarts: number;
   /**
    * Every Overlay this Clip must draw — already selected upstream. Not the
    * same as the Overlays anchored to it: a card anchored to an earlier Clip
@@ -145,6 +146,11 @@ export const PreloadableClip = (props: {
     ref.current.pause();
     ref.current.currentTime = props.scrubSeekTime - clockOffset;
   }, [props.scrubSeekTime, props.hidden, ref.current]);
+
+  useEffect(() => {
+    if (!ref.current || props.hidden || props.restarts === 0) return;
+    ref.current.currentTime = clockStart;
+  }, [props.restarts]);
 
   useEffect(() => {
     if (!ref.current) {
@@ -358,6 +364,7 @@ export const PreloadableClipManager = (props: {
   onClipFinished: () => void;
   onUpdateCurrentTime: (time: number) => void;
   scrubSeekTime: number | undefined;
+  playheadRestarts: number;
   /**
    * Every Overlay each Clip must draw, keyed by Clip database id. Grouped for
    * the whole Video upstream rather than here, because an Overlay may outlive
@@ -430,6 +437,7 @@ export const PreloadableClipManager = (props: {
               scrubSeekTime={
                 isCurrentlyPlaying ? props.scrubSeekTime : undefined
               }
+              restarts={isCurrentlyPlaying ? props.playheadRestarts : 0}
               overlays={
                 props.overlaysByClipId.get(clip.databaseId) ?? EMPTY_OVERLAYS
               }

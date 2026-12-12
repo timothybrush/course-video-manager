@@ -69,6 +69,7 @@ export const clipFinished = (
   return preloadFor(timeline, {
     ...state,
     currentClipId: next,
+    currentTimeInClip: 0,
     selectedClipsSet: selectionFollows
       ? new Set([next])
       : state.selectedClipsSet,

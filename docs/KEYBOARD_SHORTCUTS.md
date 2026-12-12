@@ -11,10 +11,18 @@ SPACE plays and pauses where the playhead is, RETURN plays the selected item
 from its start, the arrows move the selection and do not touch playback, HOME and
 END go to the ends, L and K are 2x and 1x.
 
-One pair differs ON PURPOSE: ARROW LEFT and ARROW RIGHT. On the Video page they
-are a second UP and DOWN; on the Animatic they step the PLAYHEAD to the previous
-or next Clip Mockup, folded or not, because the author is watching the picture
-and a selection does not move it. UP and DOWN keep the Video page's meaning.
+One pair differs ON PURPOSE: ARROW LEFT and ARROW RIGHT. On the Video page with
+Filming on they are a second UP and DOWN; on the Animatic they step the PLAYHEAD
+to the previous or next Clip Mockup, folded or not, because the author is
+watching the picture and a selection does not move it. UP and DOWN keep the
+Video page's meaning.
+
+With Filming OFF, on a Video with Clip Mockups, the Video page does Section
+review (#2955) and its keys are the Animatic's: LEFT and RIGHT step the playhead
+through Clips and Clip Mockups, they and CTRL+LEFT/RIGHT walk on into other
+Videos by the same rules, C turns the subtitles on and off, and the rate L and K
+choose is remembered. The editor's reducer decides it, from the Videos around
+this one (`features/video-editor/section-review/video-state-reducer-review.ts`).
 
 On the Animatic page they also WALK OFF THE END of the Video (#2414): RIGHT on
 the last Clip Mockup opens the next Video with Clip Mockups from the top,

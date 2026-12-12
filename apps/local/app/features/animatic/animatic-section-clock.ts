@@ -29,6 +29,7 @@ export interface AnimaticSectionVideo {
   readonly id: string;
   readonly title: string;
   readonly durationsSeconds: readonly number[];
+  readonly filmedSeconds?: number;
 }
 
 /** One Lesson of the Section, in Section order, with its Videos. */
@@ -87,7 +88,9 @@ export function sectionRunTime(params: {
   let framesBefore = 0;
   let totalFrames = 0;
   for (const [index, video] of videos.entries()) {
-    const frames = animaticFrames(video.durationsSeconds);
+    const frames =
+      animaticFrames(video.durationsSeconds) +
+      Math.round((video.filmedSeconds ?? 0) * ANIMATIC_FPS);
     if (index < currentIndex) framesBefore += frames;
     totalFrames += frames;
   }

@@ -13,6 +13,7 @@ type Position = "before" | "after";
  * reference panel, showing another Video, passes a few.
  */
 export interface TimelineItemActions {
+  comments?: Pick<ActionMenuGroups, "open" | "create">;
   /** Chapter only: opens the rename dialog. */
   onRename?: () => void;
   /** Sets where the next recording lands. */
@@ -34,10 +35,13 @@ export interface TimelineItemActions {
 
 export function timelineItemMenuGroups(
   actions: TimelineItemActions
-): Required<Pick<ActionMenuGroups, "edit" | "create" | "move" | "danger">> {
+): Required<
+  Pick<ActionMenuGroups, "open" | "edit" | "create" | "move" | "danger">
+> {
   const { onRename, onInsert, onAddChapter, onCreateVideoFromSelection, move } =
     actions;
   return {
+    open: actions.comments?.open ?? [],
     edit: [
       onRename && {
         ...STANDARD_ACTIONS.rename,
@@ -45,6 +49,7 @@ export function timelineItemMenuGroups(
       },
     ],
     create: [
+      ...(actions.comments?.create ?? []),
       onInsert && {
         label: "Insert Before",
         icon: ChevronLeftIcon,

@@ -11,6 +11,7 @@ const createInitialState = (
   runningState: "paused",
   currentClipId: undefined,
   currentTimeInClip: 0,
+  playheadRestarts: 0,
   selectedClipsSet: new Set(),
   playbackRate: 1,
   showLastFrameOfVideo: false,
