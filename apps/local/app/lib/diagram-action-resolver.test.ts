@@ -5,7 +5,12 @@ import {
   type ResolverTimelineItem,
   type SnapshotToDiagramId,
 } from "./diagram-action-resolver";
-import type { FrontendInsertionPoint } from "@/features/video-editor/clip-state-reducer.types";
+import type {
+  FrontendId,
+  FrontendInsertionPoint,
+} from "@/features/video-editor/clip-state-reducer.types";
+
+const brand = <T extends string>(s: string): T => s as T;
 
 const lookup: SnapshotToDiagramId = (snapshotId) => {
   const map: Record<string, string> = {
@@ -48,6 +53,19 @@ describe("resolveForVideo", () => {
   function section(frontendId: string): ResolverTimelineItem {
     return { frontendId, kind: "chapter", diagramSnapshotId: null };
   }
+
+  it("after a Clip Mockup, opens the Diagram of the Clip above it", () => {
+    expect(
+      resolveForVideo(
+        [clip("c1", "snap-1"), section("m1"), clip("c2", "snap-2")],
+        {
+          type: "after-clip-mockup",
+          frontendClipMockupId: brand<FrontendId>("m1"),
+        },
+        lookup
+      )
+    ).toEqual({ kind: "diagram", diagramId: "diagram-A" });
+  });
 
   it("returns home when insertion point is start", () => {
     const items = [clip("c1", "snap-1")];

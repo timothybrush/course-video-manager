@@ -357,6 +357,7 @@ export const VideoEditor = (props: VideoEditorProps) => {
     teleprompterView,
     animatic: props.animatic,
     items: timelineItems,
+    allItems: items,
     insertionPoint: insertionPoint,
     fsData: props.fsData,
     previousVideoClips: props.previousVideoClips,

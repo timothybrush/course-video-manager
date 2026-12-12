@@ -6,7 +6,10 @@ import {
   writeStored,
 } from "@/hooks/use-local-storage";
 import type { AnimaticLine } from "@/features/animatic/animatic-lines";
-import { formatAnimaticContext } from "@/features/article-writer/format-animatic-context";
+import {
+  formatAnimaticContext,
+  formatClipMockupLine,
+} from "@/features/article-writer/format-animatic-context";
 import { isImageFilePath } from "@/lib/image-file-path";
 import { subscribeActiveDiagramText } from "@/lib/diagram-window";
 import type { TeleprompterView } from "@/features/teleprompter/teleprompter-view";
@@ -25,6 +28,7 @@ import {
   suggestionsStateReducer,
 } from "../suggestions-reducer";
 import {
+  getClipMockupAfterInsertionPoint,
   getClipTranscriptsBeforeInsertionPoint,
   getDatabaseClipBeforeInsertionPoint,
   getSteerAnchors,
@@ -79,6 +83,7 @@ export function useSuggestions(input: {
   animatic: AnimaticLine[];
   /** The timeline's items, archived ones left out. */
   items: TimelineItem[];
+  allItems: TimelineItem[];
   insertionPoint: FrontendInsertionPoint;
   /** The editor's file scan, which lists the Video's repo files. */
   fsData: FsData;
@@ -198,6 +203,16 @@ export function useSuggestions(input: {
     () => formatAnimaticContext(input.animatic),
     [input.animatic]
   );
+  const targetId = getClipMockupAfterInsertionPoint(
+    input.allItems,
+    input.insertionPoint
+  )?.clipMockupId;
+  const targetClipMockup = useMemo(() => {
+    const target = input.animatic.find(
+      (line) => line.type === "clip-mockup" && line.id === targetId
+    );
+    return target?.type === "clip-mockup" ? formatClipMockupLine(target) : null;
+  }, [input.animatic, targetId]);
   const clips = useMemo(
     () =>
       getClipTranscriptsBeforeInsertionPoint(input.items, input.insertionPoint),
@@ -220,6 +235,7 @@ export function useSuggestions(input: {
       type: "editor-context-changed",
       context: {
         animatic,
+        targetClipMockup,
         clips: JSON.parse(clipsKey) as string[],
         transcribedClipIds:
           transcribedKey === "" ? [] : transcribedKey.split(","),
@@ -229,6 +245,7 @@ export function useSuggestions(input: {
     });
   }, [
     animatic,
+    targetClipMockup,
     clipsKey,
     transcribedKey,
     diagramSnapshotId,

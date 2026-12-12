@@ -32,6 +32,8 @@ Clip Mockup create and move key into the shared space under `lockAnimatic`, behi
 - A batch `chapter` entry opens a real Chapter at that point of the run, so the Clip Mockups after it fall under it.
 - A move lands right before or right after another Clip Mockup, at the end of a Chapter, or at the end of the Video. It writes only `order`.
 
+The author picks where a new Clip lands, so a Clip Mockup can be the **Insertion Point**'s anchor, as a Clip or Chapter can. A Clip filmed there goes right after it and before the next item, and the Clip Mockup stays, so it can take several Clips. Deleted, it keeps its slot; gone, the Clip goes to the end. At "end", a Clip goes after the last filmed item and before the Clip Mockups that end the Video. A Chapter added beside a Clip Mockup goes right before or right after it. **Suggestions** aim at the first Clip Mockup after the Insertion Point, and a **Steer** outranks it.
+
 Archiving a Chapter writes nothing to its Clip Mockups. They stay where they are and fall under the Chapter above, exactly as its Clips do. So the absorb step goes, and so does the refusal to archive a Video's only Chapter while it holds Clip Mockups: unchaptered Clip Mockups are a real state.
 
 ## Copies

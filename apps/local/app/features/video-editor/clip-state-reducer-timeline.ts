@@ -89,7 +89,9 @@ const togglePause = (state: State, clipToToggle: Clip, exec: Exec): State => {
 const clipAtInsertionPoint = (state: State): Clip | undefined => {
   const point = state.insertionPoint;
   if (point.type === "end") {
-    const lastItem = state.items[state.items.length - 1];
+    const lastItem = state.items.findLast(
+      (item) => item.type !== "clip-mockup"
+    );
     return isClip(lastItem) ? lastItem : undefined;
   }
   if (point.type === "after-clip") {

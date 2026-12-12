@@ -17,6 +17,7 @@ const context = (
   clips: ["So that's a type."],
   transcribedClipIds: ["c1"],
   diagramSnapshotId: null,
+  targetClipMockup: null,
   insertionAnchor: "c1",
   previousItems: { c1: null },
   ...overrides,

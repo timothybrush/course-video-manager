@@ -75,6 +75,52 @@ describe("generateSuggestNextClipPrompt", () => {
     );
   });
 
+  describe("the target Mockup", () => {
+    const input = {
+      animatic: 'Mockup 1: "One."\nMockup 2: "Two."',
+      clips: ["CLIP_MARKER"],
+    };
+
+    it("is marked with the Clips, the whole plan still the guide", () => {
+      const untargeted = generateSuggestNextClipPromptParts(input);
+      const { plan, now } = generateSuggestNextClipPromptParts({
+        ...input,
+        targetClipMockup: 'Mockup 2: "Two."',
+      });
+
+      expect(plan).toBe(untargeted.plan);
+      expect(now).toContain(
+        '<target-mockup>\nMockup 2: "Two."\n</target-mockup>'
+      );
+      expect(now).toContain("Aim at the target Mockup");
+    });
+
+    it("is outranked by a Steer, which comes after it", () => {
+      const { now } = generateSuggestNextClipPromptParts({
+        ...input,
+        targetClipMockup: 'Mockup 2: "Two."',
+        steer: "STEER_MARKER",
+      });
+
+      expect(now.indexOf("</target-mockup>")).toBeLessThan(
+        now.indexOf("STEER_MARKER")
+      );
+      expect(now).toContain(
+        "where it disagrees with the Animatic or the target Mockup, follow it"
+      );
+      expect(now).toContain("Follow the creator's instruction");
+      expect(now).not.toContain("Aim at the target Mockup");
+    });
+
+    it("is never mentioned when no Mockup follows", () => {
+      for (const steer of [undefined, "STEER_MARKER"]) {
+        expect(generateSuggestNextClipPrompt({ ...input, steer })).not.toMatch(
+          /target/i
+        );
+      }
+    });
+  });
+
   it("puts the picked repo files in the cached plan, above the Animatic", () => {
     const { plan, now } = generateSuggestNextClipPromptParts({
       animatic: "ANIMATIC_MARKER",

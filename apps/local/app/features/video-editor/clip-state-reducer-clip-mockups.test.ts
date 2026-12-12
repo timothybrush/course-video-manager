@@ -67,14 +67,56 @@ const ids = (state: clipStateReducer.State) =>
   state.items.map((item) => String(item.frontendId));
 
 describe("Clip Mockups on the editor's timeline", () => {
-  describe("the insertion point never names a Clip Mockup", () => {
-    it("inserting before a Clip that follows Clip Mockups lands after the item above them", () => {
+  it("toggles the pause of the last Clip at the end, past the Clip Mockups that end the Video", () => {
+    const tester = new ReducerTester(
+      clipStateReducer,
+      stateWith([clip("c1"), mockup("m1")])
+    ).send({ type: "toggle-pause-at-insertion-point" });
+    expect(tester.getExec()).toHaveBeenCalledWith({
+      type: "update-pause",
+      clipId: "db-c1",
+      pauseType: "long",
+    });
+  });
+
+  describe("the insertion point beside a Clip Mockup", () => {
+    const takeStarts = (soundDetectionId: string): clipStateReducer.Action =>
+      fromPartial({ type: "new-optimistic-clip-detected", soundDetectionId });
+
+    it("inserting after a Clip Mockup lands after it, and takes land there in order", () => {
       const tester = new ReducerTester(
         clipStateReducer,
-        stateWith([chapter("A"), clip("c1"), mockup("m1"), clip("c2")])
+        stateWith([clip("c1"), mockup("m1"), mockup("m2"), clip("c2")])
       );
 
-      tester.send({ type: "set-insertion-point-before", clipId: id("c2") });
+      tester.send({ type: "set-insertion-point-after", clipId: id("m1") });
+
+      expect(tester.getState().insertionPoint).toEqual({
+        type: "after-clip-mockup",
+        frontendClipMockupId: id("m1"),
+      });
+
+      tester.send(takeStarts("one"));
+      tester.send(takeStarts("two"));
+
+      expect(
+        tester
+          .getState()
+          .items.map((item) =>
+            item.type === "optimistically-added"
+              ? item.soundDetectionId
+              : item.frontendId
+          )
+      ).toEqual(["c1", "m1", "one", "two", "m2", "c2"]);
+    });
+
+    it("inserting before a Clip Mockup lands after the Clip above it", () => {
+      const tester = new ReducerTester(
+        clipStateReducer,
+        stateWith([clip("c1"), mockup("m1"), clip("c2")])
+      );
+
+      tester.send({ type: "set-insertion-point-before", clipId: id("m1") });
 
       expect(tester.getState().insertionPoint).toEqual({
         type: "after-clip",
@@ -82,49 +124,58 @@ describe("Clip Mockups on the editor's timeline", () => {
       });
     });
 
-    it("inserting before a Clip under a Chapter's Clip Mockups lands after the Chapter", () => {
+    it("inserting before an item lands after the Clip Mockup above it", () => {
       const tester = new ReducerTester(
         clipStateReducer,
         stateWith([chapter("A"), mockup("m1"), mockup("m2"), clip("c1")])
       );
 
       tester.send({ type: "set-insertion-point-before", clipId: id("c1") });
-
       expect(tester.getState().insertionPoint).toEqual({
-        type: "after-chapter",
-        frontendChapterId: id("A"),
+        type: "after-clip-mockup",
+        frontendClipMockupId: id("m2"),
+      });
+
+      tester.send({ type: "set-insertion-point-before", clipId: id("m2") });
+      expect(tester.getState().insertionPoint).toEqual({
+        type: "after-clip-mockup",
+        frontendClipMockupId: id("m1"),
       });
     });
 
-    it("inserting before a Clip under Clip Mockups that open the Video lands at the start", () => {
+    it("inserting before an item steps over a deleted Clip Mockup above it", () => {
       const tester = new ReducerTester(
         clipStateReducer,
-        stateWith([mockup("m1"), clip("c1")])
+        stateWith([
+          mockup("m1"),
+          { ...mockup("m2"), shouldArchive: true },
+          clip("c1"),
+        ])
       );
 
       tester.send({ type: "set-insertion-point-before", clipId: id("c1") });
 
-      expect(tester.getState().insertionPoint).toEqual({ type: "start" });
-    });
-
-    it("inserting after a Clip Mockup lands after the item above it", () => {
-      const tester = new ReducerTester(
-        clipStateReducer,
-        stateWith([clip("c1"), mockup("m1"), clip("c2")])
-      );
-
-      tester.send({ type: "set-insertion-point-after", clipId: id("m1") });
-
       expect(tester.getState().insertionPoint).toEqual({
-        type: "after-clip",
-        frontendClipId: id("c1"),
+        type: "after-clip-mockup",
+        frontendClipMockupId: id("m1"),
       });
     });
 
-    it("deleting the Clip at the insertion point steps back past Clip Mockups", () => {
+    it("inserting before a Clip Mockup that opens the Video lands at the start", () => {
       const tester = new ReducerTester(
         clipStateReducer,
-        stateWith([chapter("A"), mockup("m1"), clip("c1")], {
+        stateWith([mockup("m1"), chapter("A")])
+      );
+
+      tester.send({ type: "set-insertion-point-before", clipId: id("m1") });
+
+      expect(tester.getState().insertionPoint).toEqual({ type: "start" });
+    });
+
+    it("deleting the take filmed after a Clip Mockup goes back to that Clip Mockup, for the retake", () => {
+      const tester = new ReducerTester(
+        clipStateReducer,
+        stateWith([chapter("A"), mockup("m1"), clip("c1"), mockup("m2")], {
           insertionPoint: { type: "after-clip", frontendClipId: id("c1") },
         })
       );
@@ -132,9 +183,77 @@ describe("Clip Mockups on the editor's timeline", () => {
       tester.send({ type: "delete-latest-inserted-clip" });
 
       expect(tester.getState().insertionPoint).toEqual({
-        type: "after-chapter",
-        frontendChapterId: id("A"),
+        type: "after-clip-mockup",
+        frontendClipMockupId: id("m1"),
       });
+    });
+
+    it("Stream Deck delete at a Clip Mockup deletes nothing: no Clip was filmed there", () => {
+      const tester = new ReducerTester(
+        clipStateReducer,
+        stateWith([clip("c1"), mockup("m1"), clip("c2")], {
+          insertionPoint: {
+            type: "after-clip-mockup",
+            frontendClipMockupId: id("m1"),
+          },
+        })
+      );
+      const before = tester.getState();
+
+      tester.send({ type: "delete-latest-inserted-clip" });
+
+      expect(tester.getState()).toEqual(before);
+      expect(tester.getEffects()).toEqual([]);
+    });
+
+    it("deleting the Clip Mockup at the insertion point keeps the point in its place", () => {
+      const tester = new ReducerTester(
+        clipStateReducer,
+        stateWith([mockup("m1"), clip("c1"), mockup("m2"), clip("c2")], {
+          insertionPoint: {
+            type: "after-clip-mockup",
+            frontendClipMockupId: id("m2"),
+          },
+        })
+      );
+
+      tester.send({ type: "clips-deleted", clipIds: [id("m2")] });
+
+      expect(tester.getState().insertionPoint).toEqual({
+        type: "after-clip",
+        frontendClipId: id("c1"),
+      });
+    });
+
+    it("deleting the Clip Mockup that opens the Video leaves the point at the start", () => {
+      const tester = new ReducerTester(
+        clipStateReducer,
+        stateWith([mockup("m1"), mockup("m2"), clip("c1")], {
+          insertionPoint: {
+            type: "after-clip-mockup",
+            frontendClipMockupId: id("m1"),
+          },
+        })
+      );
+
+      tester.send({ type: "clips-deleted", clipIds: [id("m1")] });
+
+      expect(tester.getState().insertionPoint).toEqual({ type: "start" });
+    });
+
+    it("replacing the Chapters keeps it", () => {
+      const insertionPoint = {
+        type: "after-clip-mockup",
+        frontendClipMockupId: id("m1"),
+      } as const;
+      const tester = new ReducerTester(
+        clipStateReducer,
+        stateWith([chapter("A"), mockup("m1"), clip("c1")], { insertionPoint })
+      );
+
+      tester.send({ type: "chapters-replaced", sections: [] });
+
+      expect(tester.getState().insertionPoint).toEqual(insertionPoint);
     });
   });
 
@@ -317,21 +436,62 @@ describe("Clip Mockups on the editor's timeline", () => {
       ]);
     });
 
-    it("no Chapter is added beside a Clip Mockup", () => {
+    it.each([
+      { position: "before" as const, expected: ["m1", "new", "m2", "m3"] },
+      { position: "after" as const, expected: ["m1", "m2", "new", "m3"] },
+    ])(
+      "a Chapter added $position a Clip Mockup goes right beside it",
+      ({ position, expected }) => {
+        const tester = new ReducerTester(
+          clipStateReducer,
+          stateWith([mockup("m1"), mockup("m2"), mockup("m3")])
+        );
+
+        tester.send({
+          type: "add-chapter-at",
+          name: "new",
+          position,
+          itemId: id("m2"),
+        });
+
+        expect(
+          tester
+            .getState()
+            .items.map((item) =>
+              item.type === "chapter-optimistically-added"
+                ? item.name
+                : item.frontendId
+            )
+        ).toEqual(expected);
+        expect(tester.getEffects()).toEqual([
+          expect.objectContaining({
+            type: "create-chapter-at",
+            position,
+            targetItemId: "db-m2",
+            targetItemType: "clipMockup",
+          }),
+        ]);
+      }
+    );
+
+    it("a Chapter added at an insertion point beside a Clip Mockup goes right there", () => {
       const tester = new ReducerTester(
         clipStateReducer,
-        stateWith([clip("c1"), mockup("m1")])
+        stateWith([mockup("m1"), mockup("m2")], {
+          insertionPoint: {
+            type: "after-clip-mockup",
+            frontendClipMockupId: id("m1"),
+          },
+        })
       );
 
-      tester.send({
-        type: "add-chapter-at",
-        name: "B",
-        position: "after",
-        itemId: id("m1"),
-      });
+      tester.send({ type: "add-chapter", name: "B" });
 
-      expect(ids(tester.getState())).toEqual(["c1", "m1"]);
-      expect(tester.getEffects()).toEqual([]);
+      expect(tester.getState().items.map((item) => item.type)).toEqual([
+        "clip-mockup",
+        "chapter-optimistically-added",
+        "clip-mockup",
+      ]);
     });
   });
 });

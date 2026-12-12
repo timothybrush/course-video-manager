@@ -15,7 +15,12 @@ const boundsAt = (items: Items, at: number) => ({
 });
 
 export const chapterBoundsAfter = (items: Items, index: number) =>
-  boundsAt(items, pastClipMockups(items, index + 1));
+  boundsAt(
+    items,
+    items[index]?.type === "clipMockup"
+      ? index + 1
+      : pastClipMockups(items, index + 1)
+  );
 
 const chapterWithItsClipMockups = (items: Items, chapterId: string) => {
   const start = items.findIndex(

@@ -5,7 +5,7 @@ import { ChevronLeftIcon, ChevronRightIcon, FilmIcon } from "lucide-react";
 type Position = "before" | "after";
 
 /**
- * What a Clip or Chapter in a Video's timeline can do, wherever it is
+ * What a Clip, Chapter or Clip Mockup in a Video's timeline can do, wherever it is
  * listed. A surface passes the handlers it supports and gets back the same
  * labels, icons and order as every other surface; an action whose handler
  * is missing never applies there, so it is left out (CODING_STANDARDS.md,

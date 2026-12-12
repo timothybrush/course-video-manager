@@ -1,15 +1,29 @@
+import { anchorIdOf } from "@/services/clip-service";
 import type {
   FrontendInsertionPoint,
   TimelineItem,
 } from "./clip-state-reducer.types";
 
+export const isActive = (
+  item: TimelineItem | undefined
+): item is TimelineItem =>
+  item !== undefined && !("shouldArchive" in item && item.shouldArchive);
+
 const isChapterItem = (item: TimelineItem) =>
   item.type === "chapter-on-database" ||
   item.type === "chapter-optimistically-added";
 
-const afterItem = (item: TimelineItem): FrontendInsertionPoint => {
+export const insertionPointAfter = (
+  item: TimelineItem
+): FrontendInsertionPoint => {
   if (isChapterItem(item)) {
     return { type: "after-chapter", frontendChapterId: item.frontendId };
+  }
+  if (item.type === "clip-mockup") {
+    return {
+      type: "after-clip-mockup",
+      frontendClipMockupId: item.frontendId,
+    };
   }
   return { type: "after-clip", frontendClipId: item.frontendId };
 };
@@ -18,10 +32,8 @@ export const insertionPointAfterIndex = (
   items: readonly TimelineItem[],
   index: number
 ): FrontendInsertionPoint => {
-  const above = items
-    .slice(0, index + 1)
-    .findLast((item) => item.type !== "clip-mockup");
-  return above ? afterItem(above) : { type: "start" };
+  const above = items.slice(0, index + 1).findLast(isActive);
+  return above ? insertionPointAfter(above) : { type: "start" };
 };
 
 const pastClipMockups = (items: readonly TimelineItem[], from: number) => {
@@ -29,6 +41,14 @@ const pastClipMockups = (items: readonly TimelineItem[], from: number) => {
   while (items[at]?.type === "clip-mockup") at++;
   return at;
 };
+
+export const chapterIndexAfter = (
+  items: readonly TimelineItem[],
+  index: number
+): number =>
+  items[index]?.type === "clip-mockup"
+    ? index + 1
+    : pastClipMockups(items, index + 1);
 
 const indexAtPoint = (
   items: readonly TimelineItem[],
@@ -42,10 +62,7 @@ const indexAtPoint = (
       : items.findLastIndex((item) => item.type !== "clip-mockup") + 1;
   }
 
-  const targetId =
-    insertionPoint.type === "after-clip"
-      ? insertionPoint.frontendClipId
-      : insertionPoint.frontendChapterId;
+  const targetId = anchorIdOf(insertionPoint);
 
   const targetIndex = items.findIndex((item) => item.frontendId === targetId);
 
@@ -54,7 +71,7 @@ const indexAtPoint = (
   }
 
   return isChapterItem(newItem)
-    ? pastClipMockups(items, targetIndex + 1)
+    ? chapterIndexAfter(items, targetIndex)
     : targetIndex + 1;
 };
 
@@ -67,14 +84,11 @@ export const insertAtPoint = (
   return {
     items: [...items.slice(0, at), newItem, ...items.slice(at)],
     insertionPoint:
-      insertionPoint.type === "end" ? { type: "end" } : afterItem(newItem),
+      insertionPoint.type === "end"
+        ? { type: "end" }
+        : insertionPointAfter(newItem),
   };
 };
-
-export const chapterIndexAfter = (
-  items: readonly TimelineItem[],
-  index: number
-): number => pastClipMockups(items, index + 1);
 
 /**
  * Returns the default insertion point: below the first section that has no

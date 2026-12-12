@@ -1,9 +1,7 @@
 import type { clipStateReducer } from "./clip-state-reducer";
-import type {
-  FrontendId,
-  FrontendInsertionPoint,
-} from "./clip-state-reducer.types";
+import type { FrontendId } from "./clip-state-reducer.types";
 import { archiveClips } from "./clip-state-reducer.helpers";
+import { anchorIdOf } from "@/services/clip-service";
 import { DELETED_CLIPS_SESSION_ID } from "./video-editor-selectors";
 
 type State = clipStateReducer.State;
@@ -51,22 +49,14 @@ export const handleClipsDeleted = (
   exec: Exec
 ): State => archiveAndExec(state, action.clipIds, exec);
 
-/** The item the insertion point sits after, when the point is mid-timeline. */
-const idAfterInsertionPoint = (
-  insertionPoint: Extract<
-    FrontendInsertionPoint,
-    { type: "after-clip" | "after-chapter" }
-  >
-): FrontendId =>
-  insertionPoint.type === "after-clip"
-    ? insertionPoint.frontendClipId
-    : insertionPoint.frontendChapterId;
-
 export const handleDeleteLatestInsertedClip = (
   state: State,
   exec: Exec
 ): State => {
-  if (state.insertionPoint.type === "start") {
+  if (
+    state.insertionPoint.type === "start" ||
+    state.insertionPoint.type === "after-clip-mockup"
+  ) {
     return state;
   }
 
@@ -84,11 +74,7 @@ export const handleDeleteLatestInsertedClip = (
     return archiveAndExec(state, [lastClip.frontendId], exec);
   }
 
-  return archiveAndExec(
-    state,
-    [idAfterInsertionPoint(state.insertionPoint)],
-    exec
-  );
+  return archiveAndExec(state, [anchorIdOf(state.insertionPoint)], exec);
 };
 
 const removeItems = (state: State, itemsToRemove: Item[]): State => {

@@ -106,18 +106,22 @@ export const editor = (items: string[]) => {
     clips.send(action);
     serve();
   };
+  const anchorOf = (point: InsertionPoint): string | null => {
+    switch (point.type) {
+      case "start":
+        return null;
+      case "after-clip":
+        return point.databaseClipId;
+      case "after-chapter":
+        return point.chapterId;
+      case "after-clip-mockup":
+        return point.clipMockupId;
+    }
+  };
   /** Saves a Clip where the editor says, as the save call carries it. */
   const save = (clipId: string, point: InsertionPoint) => {
-    const after =
-      point.type === "start"
-        ? -1
-        : rows.findIndex(
-            (r) =>
-              r.id ===
-              (point.type === "after-clip"
-                ? point.databaseClipId
-                : point.chapterId)
-          );
+    const anchor = anchorOf(point);
+    const after = anchor === null ? -1 : rows.findIndex((r) => r.id === anchor);
     rows.splice(after + 1, 0, { id: clipId, archived: false });
     return dbClip(clipId);
   };

@@ -13,6 +13,7 @@ import type { FrontendId, TimelineItem } from "../clip-state-reducer";
 import {
   getChapters,
   getClipMockupPositions,
+  getShownItemAbove,
   getVisibleTimelineItems,
 } from "../video-editor-selectors";
 import { ClipMockupItem } from "./clip-mockup-item";
@@ -112,25 +113,7 @@ export const ClipTimeline = () => {
 
   const visualAnchorId = useMemo((): FrontendId | null => {
     if (insertionPoint.type !== "after-clip") return null;
-    if (items.some((item) => item.frontendId === insertionPoint.frontendClipId))
-      return null;
-
-    const optIndex = allItems.findIndex(
-      (i) => i.frontendId === insertionPoint.frontendClipId
-    );
-    if (optIndex === -1) return null;
-
-    const lastNonOptimistic = allItems
-      .slice(0, optIndex)
-      .findLast(
-        (i) =>
-          i.type !== "optimistically-added" &&
-          i.type !== "effect-clip-optimistically-added" &&
-          i.type !== "chapter-optimistically-added" &&
-          i.type !== "clip-mockup"
-      );
-
-    return lastNonOptimistic?.frontendId ?? null;
+    return getShownItemAbove(items, allItems, insertionPoint.frontendClipId);
   }, [insertionPoint, items, allItems]);
 
   const edgeInsertion = edgeInsertionOf(insertionPoint.type, endAnchorIndex);
@@ -140,7 +123,9 @@ export const ClipTimeline = () => {
     visualAnchorId === item.frontendId ||
     (insertionPoint.type === "after-clip" &&
       insertionPoint.frontendClipId === item.frontendId &&
-      !isChapter(item));
+      !isChapter(item)) ||
+    (insertionPoint.type === "after-clip-mockup" &&
+      insertionPoint.frontendClipMockupId === item.frontendId);
 
   const computedPropsOf = (frontendId: FrontendId) => {
     const computedProps = clipComputedProps.get(frontendId);
@@ -205,7 +190,16 @@ export const ClipTimeline = () => {
                       position={clipMockupPositions.get(item.frontendId) ?? 0}
                       isFirstItem={isFirstItem}
                       isLastItem={isLastItem}
+                      onAddChapter={(position) =>
+                        (position === "before"
+                          ? onAddChapterBefore
+                          : onAddChapterAfter)(
+                          item.frontendId,
+                          generateDefaultChapterName()
+                        )
+                      }
                     />
+                    {insertionAfter && <InsertionPointWithSession />}
                   </div>
                 );
               }

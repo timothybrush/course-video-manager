@@ -12,7 +12,8 @@
  *     The Old Script is never a source: Suggestions follow the one plan.
  *   - Any change to what a suggestion is made from asks again AT ONCE, with
  *     no wait: a new Clip's transcript, a Clip deleted, moved or re-transcribed,
- *     the Insertion Point moved, the Animatic changed, a source
+ *     the Insertion Point moved, the Animatic changed, the Clip Mockup it
+ *     aims at changed, a source
  *     ticked or unticked, a Steer given, edited or cleared, or Refresh. The
  *     exception is the on-screen Diagram's text, which asks once editing
  *     pauses for a second.
@@ -28,6 +29,9 @@
  *
  * Which sources are ticked is one global choice, not one per Video. A ticked
  * source this Video doesn't have is simply not sent; the tick is kept.
+ *
+ * The request aims at the first Clip Mockup after the Insertion Point, which
+ * goes with the Animatic source and never without it.
  *
  * The **Steer** in effect at the Insertion Point goes with the request; the
  * rules for which one that is live in `steers.ts`.
@@ -84,6 +88,7 @@ export namespace suggestionsReducer {
   export type EditorContext = {
     /** The Animatic as text; empty when the Video has none. */
     animatic: string;
+    targetClipMockup: string | null;
     /** Transcripts of every Clip before the Insertion Point, oldest first. */
     clips: string[];
     /** Every Clip whose transcript has arrived, so a new one is noticed. */
@@ -237,6 +242,7 @@ export const createInitialSuggestionsState = (input: {
   editId: 0,
   context: {
     animatic: "",
+    targetClipMockup: null,
     clips: [],
     transcribedClipIds: [],
     diagramSnapshotId: null,
@@ -310,6 +316,9 @@ export const getSuggestionInput = (state: State): SuggestNextClipInput => {
     if (state.included[source] && texts[source].trim().length > 0) {
       input[source] = texts[source];
     }
+  }
+  if (input.animatic !== undefined && state.context.targetClipMockup) {
+    input.targetClipMockup = state.context.targetClipMockup;
   }
   if (input.diagram !== undefined && state.context.diagramSnapshotId) {
     input.diagramSnapshotId = state.context.diagramSnapshotId;

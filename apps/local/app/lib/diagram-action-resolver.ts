@@ -1,4 +1,5 @@
 import type { FrontendInsertionPoint } from "@/features/video-editor/clip-state-reducer.types";
+import { anchorIdOf } from "@/services/clip-service";
 
 export type DiagramAction =
   { kind: "diagram"; diagramId: string } | { kind: "home" };
@@ -36,10 +37,7 @@ export function resolveForVideo(
   if (insertionPoint.type === "end") {
     endIndex = items.length - 1;
   } else {
-    const targetId =
-      insertionPoint.type === "after-clip"
-        ? insertionPoint.frontendClipId
-        : insertionPoint.frontendChapterId;
+    const targetId = anchorIdOf(insertionPoint);
     endIndex = items.findIndex((item) => item.frontendId === targetId);
     if (endIndex === -1) return { kind: "home" };
   }
