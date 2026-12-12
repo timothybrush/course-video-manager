@@ -1,7 +1,8 @@
 /**
  * The teleprompter window, on an Elgato Prompter, following whatever the Video
  * Editor has open: the Video's Setup Instructions pinned at the top, and below
- * them the Suggestion (the default view) or the Animatic's lines.
+ * them the Suggestion (the default view) or the whole timeline, open at the
+ * insertion point.
  *
  * A top-level flat route (no `_app.` prefix) so it renders bare with no
  * sidebar, exactly like `diagram-playground.*`.
@@ -43,7 +44,7 @@ export default function Teleprompter() {
     teleprompterSession.reducer,
     teleprompterSession.initialState
   );
-  const { videoId } = state;
+  const { videoId, insertionAnchorId, latestTranscript } = state;
 
   useEffect(() => {
     const sync = () =>
@@ -76,6 +77,7 @@ export default function Teleprompter() {
           suggestion: msg.suggestion,
           suggestionId: msg.suggestionId,
           suggestionPreviousClips: msg.suggestionPreviousClips,
+          insertionAnchorId: msg.insertionAnchorId,
           at: nowMs(),
         });
       } else if (msg.type === "pong") {
@@ -147,6 +149,10 @@ export default function Teleprompter() {
     };
   }, [videoId]);
 
+  useEffect(() => {
+    refetch.current();
+  }, [insertionAnchorId, latestTranscript]);
+
   const glass = teleprompterSession.glass(state);
 
   return (
@@ -182,7 +188,7 @@ export default function Teleprompter() {
 
       {/* Not over a suggestion: its glass already shows the last Clips. */}
       {state.editorConnected && glass.body.kind !== "suggestion" && (
-        <LatestTranscript text={state.latestTranscript} />
+        <LatestTranscript text={latestTranscript} />
       )}
 
       <TeleprompterViewSwitch view={state.view} />

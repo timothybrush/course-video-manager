@@ -15,7 +15,9 @@
  *     + silence-detection indicator so the same status is visible on the glass,
  *     and one mark per clip in the current recording session, so the glass can show clips landing, and the
  *     newest clip's transcript, so a take can be read back, and the Video's
- *     length so far, so the scope of the video is visible from the glass.
+ *     length so far, so the scope of the video is visible from the glass, and
+ *     the item just above the insertion point (`insertionAnchorId`), so the
+ *     Timeline view can open where the next Clip will land.
  *
  * State is **pushed, not polled**. `editorState` goes out when it changes, so
  * the glass is never more than a message behind the editor. The ping/pong
@@ -143,6 +145,7 @@ export const TeleprompterParentToChild = z.discriminatedUnion("type", [
      * reason as `marks`.
      */
     suggestionPreviousClips: z.array(z.string()).optional(),
+    insertionAnchorId: z.string().nullable().optional(),
   }),
   /** Heartbeat answer, and nothing more. State travels by `editorState`. */
   z.object({ type: z.literal("pong") }),

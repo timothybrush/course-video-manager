@@ -37,6 +37,7 @@ export type TeleprompterEditorState = {
   suggestionId?: number | null;
   /** The Clips just before the suggestion, set above it on the glass. */
   suggestionPreviousClips?: string[];
+  insertionAnchorId?: string | null;
 };
 
 /**
