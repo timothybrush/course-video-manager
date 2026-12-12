@@ -17,6 +17,7 @@ const commentTargetOf = (clipMockup: ClipMockupOnTimeline) =>
 export const ClipMockupItem = (props: {
   clipMockup: ClipMockupOnTimeline;
   position: number;
+  timecode: string;
   isFirstItem: boolean;
   isLastItem: boolean;
   onAddChapter: (position: "before" | "after") => void;
@@ -72,7 +73,8 @@ export const ClipMockupItem = (props: {
                 {clipMockup.line}
               </span>
               <span className="mt-1 text-[11px] font-mono text-muted-foreground">
-                Clip Mockup
+                <span className="tabular-nums">{props.timecode}</span> · Clip
+                Mockup
                 {clipMockup.voiceStatus === "pending" && (
                   <span className="text-sky-600 dark:text-sky-300">
                     {" "}
