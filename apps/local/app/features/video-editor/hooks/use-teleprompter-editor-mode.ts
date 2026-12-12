@@ -3,7 +3,7 @@
  *
  * The popup has no picker, so this is the only way it learns which video to
  * show, what capture is doing, what this recording session's clips are doing,
- * and how long the Video runs.
+ * how long the Video runs, and where its insertion point is.
  *
  * Two effects, doing two different jobs:
  *
@@ -28,7 +28,12 @@ import type {
   ClipMarkIds,
   ClipMarks,
 } from "@/lib/teleprompter-protocol";
-import type { RecordingSession, TimelineItem } from "../clip-state-reducer";
+import type {
+  FrontendInsertionPoint,
+  RecordingSession,
+  TimelineItem,
+} from "../clip-state-reducer";
+import { getInsertionAnchorId } from "../insertion-anchor";
 import { useSessionClipMarks } from "../session-clip-marks";
 import { useLatestSessionTranscript } from "../session-latest-transcript";
 import { getTimelineItems, getTotalDuration } from "../video-editor-selectors";
@@ -41,6 +46,7 @@ export type TeleprompterEditorInput = {
   /** The editor's clips and sessions, from which the session state is derived. */
   items: TimelineItem[];
   sessions: RecordingSession[];
+  insertionPoint: FrontendInsertionPoint;
   /** The Clip the editor's player is playing, or `null` when it is paused. */
   playingClipId: string | null;
   /**
@@ -76,6 +82,10 @@ export function useTeleprompterEditorMode(input: TeleprompterEditorInput) {
     () => getTotalDuration(getTimelineItems(input.items).filter(isClip)),
     [input.items]
   );
+  const insertionAnchorId = useMemo(
+    () => getInsertionAnchorId(input.items, input.insertionPoint),
+    [input.items, input.insertionPoint]
+  );
 
   const state = {
     videoId,
@@ -88,6 +98,7 @@ export function useTeleprompterEditorMode(input: TeleprompterEditorInput) {
     suggestion,
     suggestionId,
     suggestionPreviousClips,
+    insertionAnchorId,
   };
   const ref = useRef(state);
   ref.current = state;
@@ -121,6 +132,7 @@ export function useTeleprompterEditorMode(input: TeleprompterEditorInput) {
       suggestion,
       suggestionId,
       suggestionPreviousClips: JSON.parse(previousClipsKey) as string[],
+      insertionAnchorId,
     });
   }, [
     videoId,
@@ -133,6 +145,7 @@ export function useTeleprompterEditorMode(input: TeleprompterEditorInput) {
     suggestion,
     suggestionId,
     previousClipsKey,
+    insertionAnchorId,
     enabled,
   ]);
 }

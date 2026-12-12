@@ -17,8 +17,8 @@ import type {
   ClipMarks,
   ClipMarkIds,
 } from "@/lib/teleprompter-protocol";
-import type { AnimaticLine } from "@/features/animatic/animatic-lines";
 import type { TeleprompterView } from "./teleprompter-view";
+import type { TimelineLine } from "./timeline-lines";
 
 /** How long after a pong the editor is presumed still there. */
 export const EDITOR_ALIVE_MS = 5000;
@@ -27,7 +27,7 @@ export namespace teleprompterSession {
   export interface Content {
     title: string;
     setupInstructions: string;
-    animatic: readonly AnimaticLine[];
+    timeline: readonly TimelineLine[];
   }
 
   /**
@@ -80,6 +80,7 @@ export namespace teleprompterSession {
      * `null` when there is none, or nobody to ask.
      */
     suggestion: Suggestion | null;
+    insertionAnchorId: string | null;
     content: Content;
     view: TeleprompterView;
   }
@@ -109,6 +110,7 @@ export namespace teleprompterSession {
         suggestionId?: number | null;
         /** Absent from an editor running older code; treated as none. */
         suggestionPreviousClips?: string[];
+        insertionAnchorId?: string | null;
         at: number;
       }
     /** A bare pong: the editor is still there, and nothing has changed. */
@@ -122,7 +124,7 @@ export namespace teleprompterSession {
   export const EMPTY_CONTENT: Content = {
     title: "",
     setupInstructions: "",
-    animatic: [],
+    timeline: [],
   };
 
   /** No session under way, or nobody to ask. */
@@ -139,6 +141,7 @@ export namespace teleprompterSession {
     latestTranscript: null,
     videoLengthSeconds: null,
     suggestion: null,
+    insertionAnchorId: null,
     content: EMPTY_CONTENT,
     view: "suggestion",
   };
@@ -176,6 +179,7 @@ export namespace teleprompterSession {
                   text: action.suggestion,
                   previousClips: action.suggestionPreviousClips ?? [],
                 },
+          insertionAnchorId: action.insertionAnchorId ?? null,
           // A different video means the content on screen belongs to the last
           // one. Drop it rather than showing it under the new title.
           content: videoChanged ? EMPTY_CONTENT : state.content,
@@ -229,11 +233,15 @@ export namespace teleprompterSession {
   const isSameContent = (a: Content, b: Content): boolean =>
     a.title === b.title &&
     a.setupInstructions === b.setupInstructions &&
-    JSON.stringify(a.animatic) === JSON.stringify(b.animatic);
+    JSON.stringify(a.timeline) === JSON.stringify(b.timeline);
 
   export type GlassBody =
     | { kind: "suggestion"; suggestion: Suggestion }
-    | { kind: "animatic"; lines: readonly AnimaticLine[] }
+    | {
+        kind: "timeline";
+        lines: readonly TimelineLine[];
+        insertionAnchorId: string | null;
+      }
     | { kind: "empty"; message: string };
 
   export interface Glass {
@@ -275,13 +283,17 @@ export namespace teleprompterSession {
     return {
       setupInstructions,
       body:
-        state.content.animatic.length > 0
-          ? { kind: "animatic", lines: state.content.animatic }
+        state.content.timeline.length > 0
+          ? {
+              kind: "timeline",
+              lines: state.content.timeline,
+              insertionAnchorId: state.insertionAnchorId,
+            }
           : {
               kind: "empty",
               message: noSetup
-                ? "This Video has no Setup Instructions and no Animatic."
-                : "This Video has no Animatic.",
+                ? "This Video has no Setup Instructions, and an empty timeline."
+                : "The timeline is empty.",
             },
     };
   };

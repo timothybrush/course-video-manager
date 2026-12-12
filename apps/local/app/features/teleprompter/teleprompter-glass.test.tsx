@@ -8,23 +8,17 @@ const render = (glass: teleprompterSession.Glass) =>
 
 const SETUP = "- [ ] Open the **cohort** repo";
 
-const LINES: teleprompterSession.Content["animatic"] = [
-  { type: "chapter", id: "ch1", name: "Intro", comments: ["Keep it short"] },
+const LINES: teleprompterSession.Content["timeline"] = [
+  { type: "chapter", id: "ch1", text: "Intro", comments: ["Keep it short"] },
+  { type: "clip", id: "c1", text: "Hello again.", comments: [] },
   {
     type: "clip-mockup",
     id: "m1",
-    line: "So what is a type?",
+    text: "So what is a type?",
     comments: ["Point at the diagram"],
-    position: 1,
   },
-  { type: "chapter", id: "ch2", name: "Generics", comments: [] },
-  {
-    type: "clip-mockup",
-    id: "m2",
-    line: "Now for generics.",
-    comments: [],
-    position: 2,
-  },
+  { type: "chapter", id: "ch2", text: "Generics", comments: [] },
+  { type: "clip-mockup", id: "m2", text: "Now for generics.", comments: [] },
 ];
 
 const inOrder = (html: string, texts: string[]) => {
@@ -46,26 +40,27 @@ describe("TeleprompterGlass", () => {
     inOrder(html, ["cohort", "Say this next."]);
   });
 
-  it("pins the Setup Instructions above the Animatic lines, grouped under their Chapter headings", () => {
+  it("pins the Setup Instructions above the timeline, Clips and Clip Mockups under their Chapter headings", () => {
     const html = render({
       setupInstructions: SETUP,
-      body: { kind: "animatic", lines: LINES },
+      body: { kind: "timeline", lines: LINES, insertionAnchorId: "c1" },
     });
     inOrder(html, [
       "cohort",
       "Intro",
+      "Hello again.",
       "So what is a type?",
       "Generics",
       "Now for generics.",
     ]);
-    expect(html.match(/data-animatic-chapter/g)).toHaveLength(2);
-    expect(html.match(/data-animatic-line/g)).toHaveLength(2);
+    expect(html.match(/data-timeline-line="chapter"/g)).toHaveLength(2);
+    expect(html.match(/data-timeline-line="clip(-mockup)?"/g)).toHaveLength(3);
   });
 
   it("shows each Clip Mockup Comment under its line or Chapter", () => {
     const html = render({
       setupInstructions: null,
-      body: { kind: "animatic", lines: LINES },
+      body: { kind: "timeline", lines: LINES, insertionAnchorId: "c1" },
     });
     inOrder(html, [
       "Intro",
@@ -74,7 +69,7 @@ describe("TeleprompterGlass", () => {
       "Point at the diagram",
       "Generics",
     ]);
-    expect(html.match(/data-animatic-comment/g)).toHaveLength(2);
+    expect(html.match(/data-timeline-comment/g)).toHaveLength(2);
   });
 
   it("leaves the pinned block out when there are no Setup Instructions", () => {
@@ -92,9 +87,9 @@ describe("TeleprompterGlass", () => {
   it("shows the empty state's message below the Setup Instructions", () => {
     const html = render({
       setupInstructions: SETUP,
-      body: { kind: "empty", message: "This Video has no Animatic." },
+      body: { kind: "empty", message: "The timeline is empty." },
     });
-    inOrder(html, ["cohort", "This Video has no Animatic."]);
+    inOrder(html, ["cohort", "The timeline is empty."]);
   });
 
   it("shows an empty state alone when there is nothing to pin", () => {

@@ -77,6 +77,31 @@ describe("suggestion", () => {
   });
 });
 
+describe("insertion point", () => {
+  it("follows each push, and stays put when the editor goes quiet", () => {
+    const push = (insertionAnchorId?: string) => ({
+      type: "editor-state" as const,
+      videoId: "v1",
+      capture: "not-recording" as const,
+      insertionAnchorId,
+      at: 2000,
+    });
+    const afterClip = reducer(connected(), push("c1"));
+    const afterMockup = reducer(afterClip, push("m1"));
+    const quiet = reducer(afterMockup, {
+      type: "liveness-checked",
+      at: 2000 + EDITOR_ALIVE_MS + 1,
+    });
+    const fromAnOlderEditor = reducer(quiet, push());
+
+    expect(
+      [afterClip, afterMockup, quiet, fromAnOlderEditor].map(
+        (state) => state.insertionAnchorId
+      )
+    ).toEqual(["c1", "m1", "m1", null]);
+  });
+});
+
 describe("editor-alive", () => {
   it("keeps the editor connected without touching what's on the glass", () => {
     const state = connected({
@@ -220,39 +245,33 @@ describe("video length", () => {
   });
 });
 
-const LINES: teleprompterSession.Content["animatic"] = [
-  { type: "chapter", id: "ch1", name: "Intro", comments: ["Keep it short"] },
-  {
-    type: "clip-mockup",
-    id: "m1",
-    line: "So what is a type?",
-    comments: [],
-    position: 1,
-  },
+const LINES: teleprompterSession.Content["timeline"] = [
+  { type: "chapter", id: "ch1", text: "Intro", comments: ["Keep it short"] },
+  { type: "clip-mockup", id: "m1", text: "So what is a type?", comments: [] },
 ];
 
 describe("content-fetched", () => {
-  it("takes the server's Setup Instructions, Animatic lines and title", () => {
+  it("takes the server's Setup Instructions, timeline and title", () => {
     const next = reducer(connected(), {
       type: "content-fetched",
       videoId: "v1",
       content: content({
         title: "One",
         setupInstructions: "- [ ] Open the repo",
-        animatic: LINES,
+        timeline: LINES,
       }),
       at: 10_000,
     });
     expect(next.content).toEqual({
       title: "One",
       setupInstructions: "- [ ] Open the repo",
-      animatic: LINES,
+      timeline: LINES,
     });
   });
 
   it("preserves identity when nothing changed, so a poll mid-take can't jog the reading position", () => {
     const state = connected({
-      content: content({ setupInstructions: "same", animatic: LINES }),
+      content: content({ setupInstructions: "same", timeline: LINES }),
     });
     expect(
       reducer(state, {
@@ -261,7 +280,7 @@ describe("content-fetched", () => {
         // A fresh copy, as every poll's JSON is.
         content: content({
           setupInstructions: "same",
-          animatic: structuredClone(LINES),
+          timeline: structuredClone(LINES),
         }),
         at: 10_000,
       })
@@ -270,21 +289,21 @@ describe("content-fetched", () => {
 
   it("lands an edit mid-take without touching the view or the Suggestion", () => {
     const state = connected({
-      view: "animatic",
+      view: "timeline",
       suggestion: { id: 3, text: "Say this", previousClips: [] },
-      content: content({ setupInstructions: "- [ ] One", animatic: LINES }),
+      content: content({ setupInstructions: "- [ ] One", timeline: LINES }),
     });
     const next = reducer(state, {
       type: "content-fetched",
       videoId: "v1",
       content: content({
         setupInstructions: "- [ ] One\n- [ ] Two",
-        animatic: LINES,
+        timeline: LINES,
       }),
       at: 10_000,
     });
     expect(next.content.setupInstructions).toBe("- [ ] One\n- [ ] Two");
-    expect(next.view).toBe("animatic");
+    expect(next.view).toBe("timeline");
     expect(next.suggestion).toBe(state.suggestion);
   });
 
@@ -306,20 +325,20 @@ describe("view", () => {
     expect(initialState.view).toBe("suggestion");
   });
 
-  it("switches to the Animatic view when it is chosen", () => {
+  it("switches to the Timeline view when it is chosen", () => {
     const next = reducer(connected(), {
       type: "view-chosen",
-      view: "animatic",
+      view: "timeline",
     });
-    expect(next.view).toBe("animatic");
+    expect(next.view).toBe("timeline");
   });
 
   it("keeps the chosen view when the editor moves on, goes quiet or closes", () => {
-    const animatic = reducer(connected(), {
+    const timeline = reducer(connected(), {
       type: "view-chosen",
-      view: "animatic",
+      view: "timeline",
     });
-    const moved = reducer(animatic, {
+    const moved = reducer(timeline, {
       type: "editor-state",
       videoId: "v2",
       capture: "not-recording",
@@ -331,9 +350,9 @@ describe("view", () => {
     });
     const closed = reducer(quiet, { type: "editor-disconnected" });
     expect([moved.view, quiet.view, closed.view]).toEqual([
-      "animatic",
-      "animatic",
-      "animatic",
+      "timeline",
+      "timeline",
+      "timeline",
     ]);
   });
 
@@ -362,20 +381,21 @@ describe("glass", () => {
     });
   });
 
-  it("pins the Setup Instructions above the Animatic view", () => {
+  it("pins the Setup Instructions above the Timeline view", () => {
     const view = glass(
       connected({
-        view: "animatic",
+        view: "timeline",
         suggestion,
+        insertionAnchorId: "m1",
         content: content({
           setupInstructions: "- [ ] Open the repo",
-          animatic: LINES,
+          timeline: LINES,
         }),
       })
     );
     expect(view).toEqual({
       setupInstructions: "- [ ] Open the repo",
-      body: { kind: "animatic", lines: LINES },
+      body: { kind: "timeline", lines: LINES, insertionAnchorId: "m1" },
     });
   });
 
@@ -397,19 +417,19 @@ describe("glass", () => {
     ).toEqual({ kind: "empty", message: "No Suggestion yet." });
   });
 
-  it("says the Animatic is missing, and the Setup Instructions too when they are", () => {
-    expect(glass(connected({ view: "animatic" })).body).toEqual({
+  it("says the timeline is empty, and the Setup Instructions too when they are", () => {
+    expect(glass(connected({ view: "timeline" })).body).toEqual({
       kind: "empty",
-      message: "This Video has no Setup Instructions and no Animatic.",
+      message: "This Video has no Setup Instructions, and an empty timeline.",
     });
     expect(
       glass(
         connected({
-          view: "animatic",
+          view: "timeline",
           content: content({ setupInstructions: "- [ ] x" }),
         })
       ).body
-    ).toEqual({ kind: "empty", message: "This Video has no Animatic." });
+    ).toEqual({ kind: "empty", message: "The timeline is empty." });
   });
 
   it("waits for an editor, and for a video, before anything else", () => {
