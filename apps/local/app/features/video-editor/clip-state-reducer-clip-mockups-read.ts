@@ -59,6 +59,20 @@ const nextFixedIdAfter = (
   return below ? serverIdOf(below) : null;
 };
 
+const chaptersOfNewMockups = (
+  read: readonly TimelineItem[],
+  isShown: (item: TimelineItem) => boolean
+): ReadonlySet<TimelineItem> =>
+  new Set(
+    read.flatMap((item, index) => {
+      if (item.type !== "clip-mockup" || isShown(item)) return [];
+      const title = read
+        .slice(0, index)
+        .findLast((each) => each.type === "chapter-on-database");
+      return title && !isShown(title) ? [title] : [];
+    })
+  );
+
 const placedAsRead = (
   shown: readonly TimelineItem[],
   read: readonly TimelineItem[]
@@ -68,6 +82,8 @@ const placedAsRead = (
   const isRead = (item: TimelineItem) => readIds.has(serverIdOf(item) ?? "");
   const isShown = (item: TimelineItem) => shownIds.has(serverIdOf(item) ?? "");
 
+  const newChapters = chaptersOfNewMockups(read, isShown);
+
   return read.reduce<{ placed: TimelineItem[]; above: TimelineItem | null }>(
     ({ placed, above }, item, readIndex) => {
       const indexOf = (target: TimelineItem | null) =>
@@ -75,7 +91,7 @@ const placedAsRead = (
           ? -1
           : placed.findIndex((each) => serverIdOf(each) === serverIdOf(target));
       const at = indexOf(item);
-      if (item.type !== "clip-mockup") {
+      if (item.type !== "clip-mockup" && !newChapters.has(item)) {
         return { placed, above: at === -1 ? above : item };
       }
       const aboveAt = indexOf(above);

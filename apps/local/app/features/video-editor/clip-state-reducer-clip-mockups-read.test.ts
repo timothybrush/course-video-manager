@@ -143,6 +143,40 @@ describe("Clip Mockups changed outside the editor", () => {
     expect(names(tester.getState())).toEqual(["read-new", "c1"]);
   });
 
+  it("brings the new Chapter that new Clip Mockups were added with", () => {
+    const tester = testerWith([chapter("one"), mockup("m1"), clip("c1")]);
+
+    tester.send(
+      read([
+        chapter("one"),
+        mockup("m1"),
+        chapter("two"),
+        mockup("m2"),
+        mockup("m3"),
+        clip("c1"),
+      ])
+    );
+
+    expect(names(tester.getState())).toEqual([
+      "one",
+      "m1",
+      "read-two",
+      "read-m2",
+      "read-m3",
+      "c1",
+    ]);
+  });
+
+  it("does not bring back a Chapter just deleted here", () => {
+    const tester = testerWith([mockup("m1"), clip("c1")]);
+
+    tester.send(
+      read([chapter("gone"), mockup("m1", { line: "New" }), clip("c1")])
+    );
+
+    expect(names(tester.getState())).toEqual(["m1", "c1"]);
+  });
+
   it("follows Clip Mockups from any order to any other", () => {
     const title = chapter("ch");
     const filmed = clip("c1");
