@@ -6,7 +6,8 @@ import { unifiedLineDiff } from "@/lib/unified-line-diff";
  * author say in the next **Clip**?
  *
  * The guide is the **Animatic**, grouped under its Chapters (when the author
- * ticked it). Every Clip
+ * ticked it). The target **Clip Mockup**, the one the next Clip should say, is
+ * marked after the Clips, so moving it never touches the cached plan. Every Clip
  * recorded so far goes in, numbered in order; the last few are set apart as
  * where the author is now, matched against that guide. Every source is optional: an unticked or missing one is
  * simply left out. The repo files the author picked in the Context modal,
@@ -27,6 +28,7 @@ export type SuggestNextClipInput = {
    */
   steer?: string;
   animatic?: string;
+  targetClipMockup?: string;
   /**
    * The Diagram Text of the Active Diagram, the one on screen now, one line
    * per shape.
@@ -236,19 +238,31 @@ ${previousVideo ? `\n${previousVideo}\n` : ""}`.trim();
 
   const diagram = diagramSection(input.diagram, input.lastClipDiagram);
 
+  const target = section(
+    "target-mockup",
+    "The target Mockup: the line of the Animatic planned for the next clip, where the creator is about to record.",
+    input.targetClipMockup
+  );
+
   const steer = section(
     "steer",
-    "The creator's own instruction for the next clip: where they are going next. It takes PRIORITY over everything else: where it disagrees with the Animatic, follow it.",
+    `The creator's own instruction for the next clip: where they are going next. It takes PRIORITY over everything else: where it disagrees with the Animatic${target ? " or the target Mockup" : ""}, follow it.`,
     input.steer
   );
 
+  const guidance = steer
+    ? "Follow the creator's instruction for the next clip; use the plan only for what it leaves open."
+    : target
+      ? "Aim at the target Mockup: say what its line says. If the clips already cover part of it, carry on from there. The rest of the Animatic is the guide for what comes around it. Give the best single guess."
+      : "Follow the plan: the Animatic is the guide for what comes next. Give the best single guess.";
+
   const now = `
 ${clips}
-${diagram ? `\n${diagram}\n` : ""}${steer ? `\n${steer}\n` : ""}
+${diagram ? `\n${diagram}\n` : ""}${target ? `\n${target}\n` : ""}${steer ? `\n${steer}\n` : ""}
 <the-ask>
 Work out where the most recent clips sit in the plan, then write the one thing the creator should say next.
 
-- ${steer ? "Follow the creator's instruction for the next clip; use the plan only for what it leaves open." : "Follow the plan: the Animatic is the guide for what comes next. Give the best single guess."}
+- ${guidance}
 - Do not repeat anything the creator has already recorded, in any clip. Skip what the clips already cover.
 - Keep it short: one clip's worth, one or two sentences at most.
 - Write it in the creator's own voice, as heard in the clips: conversational, natural when read aloud.

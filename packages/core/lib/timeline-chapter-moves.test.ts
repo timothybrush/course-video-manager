@@ -44,6 +44,11 @@ describe("chapterBoundsAfter", () => {
     expect(between(items, 1)).toEqual(["A", "x1", "a1", "N", "x2"]);
   });
 
+  it("puts a Chapter added after a Clip Mockup straight after it", () => {
+    const items = timeline("A", "a1", "a2", "x1");
+    expect(between(items, 1)).toEqual(["A", "a1", "N", "a2", "x1"]);
+  });
+
   it("puts it straight after an item no Clip Mockup follows", () => {
     const items = timeline("A", "x1", "x2");
     expect(between(items, 1)).toEqual(["A", "x1", "N", "x2"]);

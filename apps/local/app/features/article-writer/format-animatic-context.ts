@@ -1,5 +1,9 @@
 import type { AnimaticLine } from "@/features/animatic/animatic-lines";
 
+export const formatClipMockupLine = (
+  mockup: Extract<AnimaticLine, { type: "clip-mockup" }>
+): string => `Mockup ${mockup.position}: "${mockup.line}"`;
+
 /**
  * A Video's Animatic as Suggestions read it: every Clip Mockup's spoken line
  * under the Chapter it sits in, with the author's Clip Mockup
@@ -19,7 +23,7 @@ export function formatAnimaticContext(lines: readonly AnimaticLine[]): string {
       const header =
         line.type === "chapter"
           ? `Chapter: ${line.name}`
-          : `Mockup ${line.position}: "${line.line}"`;
+          : formatClipMockupLine(line);
       const comments = line.comments.map(
         (body) => `  Comment: ${body.split("\n").join("\n    ")}`
       );

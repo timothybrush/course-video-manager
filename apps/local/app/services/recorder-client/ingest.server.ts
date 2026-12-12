@@ -15,6 +15,7 @@ import type { InsertionPoint } from "@/services/clip-service";
 import {
   dbCall,
   getTimelineKeys,
+  insertionPointAfterKey,
 } from "@/services/clip-service-handler.helpers";
 import { placeSpeechAsClips } from "@/services/clip-service-speech.server";
 import { speechToClipBounds } from "@/services/silence-detection";
@@ -76,9 +77,7 @@ const endOfVideo = Effect.fn("endOfVideo")(function* (
 ) {
   const last = (yield* getTimelineKeys(db, videoId)).at(-1);
   if (!last) return { type: "start" } satisfies InsertionPoint;
-  return last.type === "clip"
-    ? ({ type: "after-clip", databaseClipId: last.id } satisfies InsertionPoint)
-    : ({ type: "after-chapter", chapterId: last.id } satisfies InsertionPoint);
+  return insertionPointAfterKey(last);
 });
 
 /** The scene in force at a picture time, by the layout module's rule. */

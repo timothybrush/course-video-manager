@@ -11,10 +11,14 @@ import type {
 import {
   getChapterForClip,
   getChapterPercentComplete,
+  getClipMockupAfterInsertionPoint,
   getClipMockupPositions,
   getClips,
+  getShownItemAbove,
+  getClipTranscriptsBeforeInsertionPoint,
   getClipsToAggressivelyPreload,
   getCurrentClipMockup,
+  getDatabaseClipBeforeInsertionPoint,
   getHasPlayableItems,
   getSelectedClipMockup,
   getSteerAnchors,
@@ -176,5 +180,95 @@ describe("Clip Mockups in the editor's selectors", () => {
       { type: "end" }
     );
     expect(previousItems).toEqual({ c1: null, c2: "c1" });
+  });
+
+  describe("an insertion point after a Clip Mockup", () => {
+    const items = [clip("c1"), mockup("m1"), mockup("m2"), clip("c2")];
+    const afterM2 = {
+      type: "after-clip-mockup",
+      frontendClipMockupId: id("m2"),
+    } as const;
+
+    it("is where the Clip above the Clip Mockups left off", () => {
+      expect(
+        getDatabaseClipBeforeInsertionPoint(items, afterM2)?.frontendId
+      ).toBe("c1");
+      expect(getClipTranscriptsBeforeInsertionPoint(items, afterM2)).toEqual([
+        "c1",
+      ]);
+    });
+
+    it("anchors a Steer on that Clip, which the next Clip follows", () => {
+      expect(getSteerAnchors(items, afterM2).insertionAnchor).toBe("c1");
+      expect(
+        getSteerAnchors([mockup("m1"), clip("c1")], {
+          type: "after-clip-mockup",
+          frontendClipMockupId: id("m1"),
+        }).insertionAnchor
+      ).toBeNull();
+    });
+  });
+
+  it("draws a Take filmed after a Clip Mockup under that Clip Mockup, not a deleted one", () => {
+    const all: TimelineItem[] = [
+      clip("c1"),
+      mockup("m1"),
+      { ...mockup("gone"), shouldArchive: true },
+      fromPartial<TimelineItem>({
+        type: "optimistically-added",
+        frontendId: id("take"),
+      }),
+      mockup("m2"),
+    ];
+    const shown = getTimelineItems(all);
+    expect(getShownItemAbove(shown, all, id("take"))).toBe("m1");
+    expect(getShownItemAbove(shown, all, id("m2"))).toBeNull();
+  });
+
+  describe("the Clip Mockup a Suggestion aims at", () => {
+    const items: TimelineItem[] = [
+      mockup("m0"),
+      clip("c1"),
+      { ...mockup("gone"), shouldArchive: true },
+      chapter("A"),
+      mockup("m1"),
+      mockup("m2"),
+      clip("c2"),
+      mockup("m3"),
+      mockup("m4"),
+    ];
+    const aimAt = (
+      point: Parameters<typeof getClipMockupAfterInsertionPoint>[1],
+      timelineItems = items
+    ) => getClipMockupAfterInsertionPoint(timelineItems, point)?.frontendId;
+
+    it("is the first one after the insertion point", () => {
+      expect(aimAt({ type: "start" })).toBe("m0");
+      expect(aimAt({ type: "after-clip", frontendClipId: id("c1") })).toBe(
+        "m1"
+      );
+      expect(aimAt({ type: "after-chapter", frontendChapterId: id("A") })).toBe(
+        "m1"
+      );
+      expect(
+        aimAt({
+          type: "after-clip-mockup",
+          frontendClipMockupId: id("m1"),
+        })
+      ).toBe("m2");
+    });
+
+    it("at the end, is the first of the Clip Mockups that end the Video", () => {
+      expect(aimAt({ type: "end" })).toBe("m3");
+    });
+
+    it("is none when no Clip Mockup follows", () => {
+      expect(
+        aimAt({ type: "after-clip-mockup", frontendClipMockupId: id("m4") })
+      ).toBeUndefined();
+      expect(aimAt({ type: "end" }, [mockup("m1"), clip("c1")])).toBe(
+        undefined
+      );
+    });
   });
 });

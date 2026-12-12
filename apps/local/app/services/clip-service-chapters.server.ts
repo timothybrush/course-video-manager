@@ -9,6 +9,7 @@ import { chapterBoundsAfter } from "@cvm/core/lib/timeline-chapter-moves";
 import type { ClipServiceEventOf } from "./clip-service";
 import {
   type LoggerAdapter,
+  anchorOf,
   dbCall,
   getTimelineKeys,
   touchVideoUpdatedAt,
@@ -47,32 +48,17 @@ const boundsAtInsertionPoint = (
   if (insertionPoint.type === "start") {
     return { prevOrder: null, nextOrder: allItems[0]?.order ?? null };
   }
-  if (insertionPoint.type === "after-clip") {
-    const index = allItems.findIndex(
-      (item) =>
-        item.type === "clip" && item.id === insertionPoint.databaseClipId
-    );
-    return chapterBoundsAfter(
-      allItems,
-      indexOrThrow(
-        index,
-        `Could not find a clip to insert after: ${insertionPoint.databaseClipId}`
-      )
-    );
-  }
-  if (insertionPoint.type === "after-chapter") {
-    const index = allItems.findIndex(
-      (item) => item.type === "chapter" && item.id === insertionPoint.chapterId
-    );
-    return chapterBoundsAfter(
-      allItems,
-      indexOrThrow(
-        index,
-        `Could not find a chapter to insert after: ${insertionPoint.chapterId}`
-      )
-    );
-  }
-  return { prevOrder: null, nextOrder: null };
+  const anchor = anchorOf(insertionPoint);
+  const index = allItems.findIndex(
+    (item) => item.type === anchor.type && item.id === anchor.id
+  );
+  return chapterBoundsAfter(
+    allItems,
+    indexOrThrow(
+      index,
+      `Could not find a ${anchor.type} to insert after: ${anchor.id}`
+    )
+  );
 };
 
 /** Insert a Chapter between two orders, touch its Video and log it. */

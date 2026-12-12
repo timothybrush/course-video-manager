@@ -35,6 +35,10 @@ export type FrontendInsertionPoint =
       frontendChapterId: FrontendId;
     }
   | {
+      type: "after-clip-mockup";
+      frontendClipMockupId: FrontendId;
+    }
+  | {
       type: "end";
     };
 
@@ -610,8 +614,8 @@ export type ClipReducerEffect =
       frontendId: FrontendId;
       name: string;
       position: "before" | "after";
-      targetItemId: DatabaseId;
-      targetItemType: "clip" | "chapter";
+      targetItemId: string;
+      targetItemType: "clip" | "chapter" | "clipMockup";
     }
   | {
       type: "create-effect-clip-at";

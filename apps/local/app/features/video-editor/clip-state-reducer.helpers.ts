@@ -4,15 +4,19 @@ import type {
   FrontendInsertionPoint,
   TimelineItem,
 } from "./clip-state-reducer.types";
+import { insertionPointAfter, isActive } from "./insert-at-point";
+import { anchorIdOf } from "@/services/clip-service";
 
-type ArchiveClipMode =
-  | {
-      type: "move-insertion-point-to-previous-clip";
-      originalClipIndex: number;
-    }
-  | {
-      type: "do-nothing";
-    };
+const insertionPointAbove = (
+  allItems: readonly TimelineItem[],
+  remaining: readonly (TimelineItem | undefined)[],
+  id: FrontendId
+): FrontendInsertionPoint => {
+  const index = allItems.findIndex((item) => item.frontendId === id);
+  const above = remaining.slice(0, index).findLast(isActive);
+  if (above) return insertionPointAfter(above);
+  return { type: allItems[index]?.type === "clip-mockup" ? "start" : "end" };
+};
 
 export const archiveClips = (
   allItems: TimelineItem[],
@@ -28,40 +32,6 @@ export const archiveClips = (
   const clipsToArchive = new Set<DatabaseId>();
   const chaptersToArchive = new Set<DatabaseId>();
   const clipMockupsToArchive = new Set<string>();
-
-  let archiveClipMode: ArchiveClipMode;
-
-  if (
-    insertionPoint.type === "after-clip" &&
-    frontendIds.includes(insertionPoint.frontendClipId)
-  ) {
-    const clipId = insertionPoint.frontendClipId;
-    const prevClipIndex = allItems.findIndex((c) => c.frontendId === clipId);
-    if (prevClipIndex === -1) {
-      throw new Error("Previous clip not found when archiving");
-    }
-    archiveClipMode = {
-      type: "move-insertion-point-to-previous-clip",
-      originalClipIndex: prevClipIndex,
-    };
-  } else if (
-    insertionPoint.type === "after-chapter" &&
-    frontendIds.includes(insertionPoint.frontendChapterId)
-  ) {
-    const chapterId = insertionPoint.frontendChapterId;
-    const prevClipIndex = allItems.findIndex((c) => c.frontendId === chapterId);
-    if (prevClipIndex === -1) {
-      throw new Error("Previous chapter not found when archiving");
-    }
-    archiveClipMode = {
-      type: "move-insertion-point-to-previous-clip",
-      originalClipIndex: prevClipIndex,
-    };
-  } else {
-    archiveClipMode = {
-      type: "do-nothing",
-    };
-  }
 
   const items: (TimelineItem | undefined)[] = [...allItems];
   for (const clipId of frontendIds) {
@@ -92,105 +62,29 @@ export const archiveClips = (
     }
   }
 
-  const isVisibleItem = (
-    item: TimelineItem | undefined
-  ): item is TimelineItem => {
-    if (item === undefined) return false;
-    if (item.type === "clip-mockup") return false;
-    if ("shouldArchive" in item && item.shouldArchive) return false;
-    return true;
+  const isArchivedChapter = (id: FrontendId) => {
+    const item = allItems.find((each) => each.frontendId === id);
+    return (
+      item?.type === "chapter-on-database" ||
+      item?.type === "chapter-optimistically-added"
+    );
   };
-
-  // If the insertion point is after a clip, and that clip has been deleted,
-  // we need to find a candidate for the insertion point
-  if (archiveClipMode.type === "move-insertion-point-to-previous-clip") {
-    const slicedItems = items.slice(0, archiveClipMode.originalClipIndex);
-
-    const previousVisibleItem = slicedItems.findLast(isVisibleItem);
-
-    let newInsertionPoint: FrontendInsertionPoint;
-
-    if (previousVisibleItem) {
-      if (
-        previousVisibleItem.type === "on-database" ||
-        previousVisibleItem.type === "optimistically-added"
-      ) {
-        newInsertionPoint = {
-          type: "after-clip",
-          frontendClipId: previousVisibleItem.frontendId,
-        };
-      } else {
-        newInsertionPoint = {
-          type: "after-chapter",
-          frontendChapterId: previousVisibleItem.frontendId,
-        };
-      }
-    } else {
-      newInsertionPoint = {
-        type: "end",
-      };
-    }
-
-    return {
-      items: items.filter((c) => c !== undefined),
-      insertionPoint: newInsertionPoint,
-      clipsToArchive,
-      chaptersToArchive,
-      clipMockupsToArchive,
-    };
-  }
-
-  // When a chapter is deleted and the insertion point was not on it,
-  // move the insertion point to the item before the deleted section
-  const firstDeletedChapterIndex = frontendIds
-    .map((id) => allItems.findIndex((item) => item.frontendId === id))
-    .find((idx) => {
-      const item = allItems[idx];
-      return (
-        item &&
-        (item.type === "chapter-on-database" ||
-          item.type === "chapter-optimistically-added")
-      );
-    });
-
-  if (firstDeletedChapterIndex !== undefined) {
-    const slicedItems = items.slice(0, firstDeletedChapterIndex);
-    const previousItem = slicedItems.findLast(isVisibleItem);
-
-    let newInsertionPoint: FrontendInsertionPoint;
-    if (previousItem) {
-      if (
-        previousItem.type === "on-database" ||
-        previousItem.type === "optimistically-added"
-      ) {
-        newInsertionPoint = {
-          type: "after-clip",
-          frontendClipId: previousItem.frontendId,
-        };
-      } else {
-        newInsertionPoint = {
-          type: "after-chapter",
-          frontendChapterId: previousItem.frontendId,
-        };
-      }
-    } else {
-      newInsertionPoint = { type: "end" };
-    }
-
-    return {
-      items: items.filter((c) => c !== undefined),
-      insertionPoint: newInsertionPoint,
-      clipsToArchive,
-      chaptersToArchive,
-      clipMockupsToArchive,
-    };
-  }
+  const anchorId =
+    insertionPoint.type === "start" || insertionPoint.type === "end"
+      ? null
+      : anchorIdOf(insertionPoint);
+  const pointFollows =
+    frontendIds.find((id) => id === anchorId) ??
+    frontendIds.find(isArchivedChapter);
 
   return {
     items: items.filter((c) => c !== undefined),
-    insertionPoint: insertionPoint,
-    clipsToArchive: clipsToArchive,
-    chaptersToArchive: chaptersToArchive,
+    insertionPoint:
+      pointFollows === undefined
+        ? insertionPoint
+        : insertionPointAbove(allItems, items, pointFollows),
+    clipsToArchive,
+    chaptersToArchive,
     clipMockupsToArchive,
   };
 };

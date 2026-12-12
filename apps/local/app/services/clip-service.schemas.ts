@@ -22,6 +22,10 @@ export const InsertionPointSchema = Schema.Union(
   Schema.Struct({
     type: Schema.Literal("after-chapter"),
     chapterId: Schema.String,
+  }),
+  Schema.Struct({
+    type: Schema.Literal("after-clip-mockup"),
+    clipMockupId: Schema.String,
   })
 );
 
@@ -41,7 +45,8 @@ const PositionSchema = Schema.Union(
 
 const TargetItemTypeSchema = Schema.Union(
   Schema.Literal("clip"),
-  Schema.Literal("chapter")
+  Schema.Literal("chapter"),
+  Schema.Literal("clipMockup")
 );
 
 const ClipInputSchema = Schema.Struct({

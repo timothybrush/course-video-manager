@@ -37,6 +37,7 @@ export const SUGGEST_NEXT_CLIP_MODEL = "claude-haiku-5-5";
 const requestSchema = Schema.Struct({
   steer: Schema.optional(Schema.String),
   animatic: Schema.optional(Schema.String),
+  targetClipMockup: Schema.optional(Schema.String),
   diagram: Schema.optional(Schema.String),
   diagramSnapshotId: Schema.optional(Schema.String),
   /** Capped by the prompt, keeping the end, however long it arrives. */

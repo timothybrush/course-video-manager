@@ -11,6 +11,7 @@ import type {
   SessionId,
   TimelineItem,
 } from "./clip-state-reducer";
+import { anchorIdOf } from "@/services/clip-service";
 import { calculateTextSimilarity, isClip, isChapter } from "./clip-utils";
 import type { ClipComputedProps } from "./types";
 
@@ -227,6 +228,25 @@ export const getShowScrubSlider = (
   return currentClipType === "on-database" && showVideoPlayer;
 };
 
+export const getShownItemAbove = (
+  items: TimelineItem[],
+  allItems: TimelineItem[],
+  id: FrontendId
+): FrontendId | null => {
+  const shown = new Set(items.map((item) => item.frontendId));
+  if (shown.has(id)) return null;
+  return (
+    throughAnchor(allItems, id).findLast((item) => shown.has(item.frontendId))
+      ?.frontendId ?? null
+  );
+};
+
+const throughAnchor = (
+  items: TimelineItem[],
+  anchorId: FrontendId
+): TimelineItem[] =>
+  items.slice(0, items.findIndex((item) => item.frontendId === anchorId) + 1);
+
 export const getDatabaseClipBeforeInsertionPoint = (
   items: TimelineItem[],
   insertionPoint: FrontendInsertionPoint
@@ -239,6 +259,12 @@ export const getDatabaseClipBeforeInsertionPoint = (
 
   if (insertionPoint.type === "end") {
     return clips.findLast((clip) => clip.type === "on-database");
+  }
+
+  if (insertionPoint.type === "after-clip-mockup") {
+    return throughAnchor(items, insertionPoint.frontendClipMockupId).findLast(
+      (item) => item.type === "on-database"
+    );
   }
 
   if (insertionPoint.type === "after-clip") {
@@ -557,9 +583,7 @@ export const getClipTranscriptsBeforeInsertionPoint = (
       ? 0
       : insertionPoint.type === "end"
         ? items.length
-        : insertionPoint.type === "after-clip"
-          ? indexOf(insertionPoint.frontendClipId)
-          : indexOf(insertionPoint.frontendChapterId);
+        : indexOf(anchorIdOf(insertionPoint));
 
   return items
     .slice(0, end)
@@ -586,7 +610,8 @@ export const getTranscribedClipIds = (items: TimelineItem[]): FrontendId[] =>
 /**
  * Where a Steer belongs: the item just before the Insertion Point (`null` at
  * the start of the Video), and every Clip with the item just before it.
- * `items` are the timeline's, archived ones left out.
+ * Clip Mockups are looked past: a Steer belongs to the Clip or Chapter above
+ * them. `items` are the timeline's, archived ones left out.
  */
 export const getSteerAnchors = (
   items: TimelineItem[],
@@ -606,8 +631,42 @@ export const getSteerAnchors = (
       ? null
       : insertionPoint.type === "end"
         ? (filmed.at(-1)?.frontendId ?? null)
-        : insertionPoint.type === "after-clip"
-          ? insertionPoint.frontendClipId
-          : insertionPoint.frontendChapterId;
+        : insertionPoint.type === "after-clip-mockup"
+          ? (throughAnchor(items, insertionPoint.frontendClipMockupId).findLast(
+              (item) => item.type !== "clip-mockup"
+            )?.frontendId ?? null)
+          : anchorIdOf(insertionPoint);
   return { insertionAnchor, previousItems };
+};
+
+export const getClipMockupAfterInsertionPoint = (
+  items: TimelineItem[],
+  insertionPoint: FrontendInsertionPoint
+): ClipMockupOnTimeline | undefined => {
+  const from = indexAfterInsertionPoint(items, insertionPoint);
+  return items
+    .slice(from)
+    .find(
+      (item): item is ClipMockupOnTimeline =>
+        item.type === "clip-mockup" && !item.shouldArchive
+    );
+};
+
+const indexAfterInsertionPoint = (
+  items: TimelineItem[],
+  insertionPoint: FrontendInsertionPoint
+): number => {
+  switch (insertionPoint.type) {
+    case "start":
+      return 0;
+    case "end":
+      return items.findLastIndex((item) => item.type !== "clip-mockup") + 1;
+    case "after-clip":
+    case "after-chapter":
+    case "after-clip-mockup": {
+      const anchorId = anchorIdOf(insertionPoint);
+      const at = items.findIndex((item) => item.frontendId === anchorId);
+      return at === -1 ? items.length : at + 1;
+    }
+  }
 };

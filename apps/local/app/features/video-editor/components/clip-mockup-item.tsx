@@ -12,6 +12,7 @@ export const ClipMockupItem = (props: {
   position: number;
   isFirstItem: boolean;
   isLastItem: boolean;
+  onAddChapter: (position: "before" | "after") => void;
 }) => {
   const { clipMockup, position } = props;
   const isSelected = useContextSelector(VideoEditorContext, (ctx) =>
@@ -87,6 +88,7 @@ export const ClipMockupItem = (props: {
         clipMockup={clipMockup}
         isFirstItem={props.isFirstItem}
         isLastItem={props.isLastItem}
+        onAddChapter={props.onAddChapter}
       />
     </ContextMenu>
   );
@@ -96,6 +98,7 @@ const ClipMockupMenuContent = (props: {
   clipMockup: ClipMockupOnTimeline;
   isFirstItem: boolean;
   isLastItem: boolean;
+  onAddChapter: (position: "before" | "after") => void;
 }) => {
   const { clipMockup } = props;
   const videoId = useContextSelector(VideoEditorContext, (ctx) => ctx.videoId);
@@ -107,12 +110,19 @@ const ClipMockupMenuContent = (props: {
     VideoEditorContext,
     (ctx) => ctx.onMoveClip
   );
+  const onSetInsertionPoint = useContextSelector(
+    VideoEditorContext,
+    (ctx) => ctx.onSetInsertionPoint
+  );
 
   return (
     <EntityMenuContent
       menu="context"
       entity={{ type: "clip-mockup", id: clipMockup.clipMockupId, videoId }}
       groups={timelineItemMenuGroups({
+        onInsert: (position) =>
+          onSetInsertionPoint(position, clipMockup.frontendId),
+        onAddChapter: props.onAddChapter,
         move: {
           onMove: (direction) => onMoveClip(clipMockup.frontendId, direction),
           isFirstItem: props.isFirstItem,

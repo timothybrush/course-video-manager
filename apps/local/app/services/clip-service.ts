@@ -39,14 +39,15 @@ export type Video = InferSelectModel<typeof videos>;
 export type InsertionPoint =
   | { type: "start" }
   | { type: "after-clip"; databaseClipId: string }
-  | { type: "after-chapter"; chapterId: string };
+  | { type: "after-chapter"; chapterId: string }
+  | { type: "after-clip-mockup"; clipMockupId: string };
 
 /**
  * Position for creating chapters relative to a target item.
  * Used by createChapterAtPosition.
  */
 export type Position = "before" | "after";
-export type TargetItemType = "clip" | "chapter";
+export type TargetItemType = "clip" | "chapter" | "clipMockup";
 
 // ============================================================================
 // Timeline Types
@@ -85,6 +86,7 @@ export type FrontendInsertionPoint =
   | { type: "start" }
   | { type: "after-clip"; frontendClipId: FrontendId }
   | { type: "after-chapter"; frontendChapterId: FrontendId }
+  | { type: "after-clip-mockup"; frontendClipMockupId: FrontendId }
   | { type: "end" };
 
 /**
@@ -106,7 +108,12 @@ export type FrontendTimelineItem =
     }
   | { type: "chapter-optimistically-added"; frontendId: FrontendId }
   | { type: "effect-clip-optimistically-added"; frontendId: FrontendId }
-  | { type: "clip-mockup"; frontendId: FrontendId };
+  | {
+      type: "clip-mockup";
+      frontendId: FrontendId;
+      clipMockupId: string;
+      shouldArchive?: boolean;
+    };
 
 /**
  * Converts a frontend insertion point to a database insertion point.
@@ -120,9 +127,43 @@ const isPersistedAndActive = (
   c: FrontendTimelineItem
 ): c is
   | Extract<FrontendTimelineItem, { type: "on-database" }>
-  | Extract<FrontendTimelineItem, { type: "chapter-on-database" }> =>
-  (c.type === "on-database" && !c.shouldArchive) ||
+  | Extract<FrontendTimelineItem, { type: "chapter-on-database" }>
+  | Extract<FrontendTimelineItem, { type: "clip-mockup" }> =>
+  ((c.type === "on-database" || c.type === "clip-mockup") &&
+    !c.shouldArchive) ||
   c.type === "chapter-on-database";
+
+const afterPersisted = (
+  item: FrontendTimelineItem | undefined
+): InsertionPoint => {
+  switch (item?.type) {
+    case "on-database":
+      return { type: "after-clip", databaseClipId: item.databaseId };
+    case "chapter-on-database":
+      return { type: "after-chapter", chapterId: item.databaseId };
+    case "clip-mockup":
+      return { type: "after-clip-mockup", clipMockupId: item.clipMockupId };
+    case "optimistically-added":
+    case "chapter-optimistically-added":
+    case "effect-clip-optimistically-added":
+    case undefined:
+      return { type: "start" };
+  }
+};
+
+/** The item a mid-timeline insertion point sits after. */
+export const anchorIdOf = (
+  point: Exclude<FrontendInsertionPoint, { type: "start" | "end" }>
+): FrontendId => {
+  switch (point.type) {
+    case "after-clip":
+      return point.frontendClipId;
+    case "after-chapter":
+      return point.frontendChapterId;
+    case "after-clip-mockup":
+      return point.frontendClipMockupId;
+  }
+};
 
 export const resolveInsertionPoint = (
   insertionPoint: FrontendInsertionPoint,
@@ -132,97 +173,23 @@ export const resolveInsertionPoint = (
     return { type: "start" };
   }
 
-  if (insertionPoint.type === "after-clip") {
-    const frontendClipIndex = items.findIndex(
-      (c) => c.frontendId === insertionPoint.frontendClipId
-    );
-    if (frontendClipIndex === -1) {
-      throw new Error("Clip not found");
-    }
-
-    const previousPersistedItem = items
-      .slice(0, frontendClipIndex + 1)
-      .findLast(isPersistedAndActive);
-
-    if (!previousPersistedItem) {
-      return { type: "start" };
-    }
-
-    if (previousPersistedItem.type === "chapter-on-database") {
-      return {
-        type: "after-chapter",
-        chapterId: previousPersistedItem.databaseId,
-      };
-    }
-
-    return {
-      type: "after-clip",
-      databaseClipId: previousPersistedItem.databaseId,
-    };
-  }
-
-  if (insertionPoint.type === "after-chapter") {
-    const frontendChapterIndex = items.findIndex(
-      (c) => c.frontendId === insertionPoint.frontendChapterId
-    );
-    if (frontendChapterIndex === -1) {
-      throw new Error("Chapter not found");
-    }
-
-    const section = items[frontendChapterIndex]!;
-
-    // If the section is persisted, use the new after-chapter API type
-    if (section.type === "chapter-on-database") {
-      return {
-        type: "after-chapter",
-        chapterId: section.databaseId,
-      };
-    }
-
-    // Optimistic section (no DB ID yet) — fall back to last persisted item before it
-    const previousPersistedItem = items
-      .slice(0, frontendChapterIndex + 1)
-      .findLast(isPersistedAndActive);
-
-    if (!previousPersistedItem) {
-      return { type: "start" };
-    }
-
-    if (previousPersistedItem.type === "chapter-on-database") {
-      return {
-        type: "after-chapter",
-        chapterId: previousPersistedItem.databaseId,
-      };
-    }
-
-    return {
-      type: "after-clip",
-      databaseClipId: previousPersistedItem.databaseId,
-    };
-  }
-
   if (insertionPoint.type === "end") {
-    // Find the last persisted item (clip or section)
-    const lastPersistedItem = items.findLast(isPersistedAndActive);
-
-    if (!lastPersistedItem) {
-      return { type: "start" };
-    }
-
-    if (lastPersistedItem.type === "chapter-on-database") {
-      return {
-        type: "after-chapter",
-        chapterId: lastPersistedItem.databaseId,
-      };
-    }
-
-    return {
-      type: "after-clip",
-      databaseClipId: lastPersistedItem.databaseId,
-    };
+    return afterPersisted(
+      items.findLast(
+        (item) => isPersistedAndActive(item) && item.type !== "clip-mockup"
+      )
+    );
   }
 
-  throw new Error("Invalid insertion point");
+  const anchorIndex = items.findIndex(
+    (item) => item.frontendId === anchorIdOf(insertionPoint)
+  );
+  if (anchorIndex === -1) {
+    throw new Error("Insertion point's item not found");
+  }
+  return afterPersisted(
+    items.slice(0, anchorIndex + 1).findLast(isPersistedAndActive)
+  );
 };
 
 // ============================================================================

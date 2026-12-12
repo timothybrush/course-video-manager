@@ -2,7 +2,7 @@
  * Helper functions and types for ClipService handler.
  */
 
-import { clips, chapters, videos } from "@/db/schema";
+import { clips, chapters, clipMockups, videos } from "@/db/schema";
 import { compareOrderStrings } from "@/lib/sort-by-order";
 import { and, eq } from "drizzle-orm";
 import { Effect } from "effect";
@@ -10,6 +10,7 @@ import { generateNKeysBetween } from "fractional-indexing";
 import type {
   ClipServiceEvent,
   CreateVideoFromSelectionInput,
+  InsertionPoint,
 } from "./clip-service";
 import type { Database } from "@/services/drizzle-service.server";
 import { UnknownDBServiceError } from "@/services/db-service-errors";
@@ -70,6 +71,44 @@ export const touchVideoUpdatedAt = (db: Database, videoId: string) =>
 // Helper: Where a saved Clip goes
 // ============================================================================
 
+type AnchoredPoint = Exclude<InsertionPoint, { type: "start" }>;
+type Anchor = Pick<TimelineKey, "type" | "id">;
+
+export const anchorOf = (point: AnchoredPoint): Anchor => {
+  switch (point.type) {
+    case "after-clip":
+      return { type: "clip", id: point.databaseClipId };
+    case "after-chapter":
+      return { type: "chapter", id: point.chapterId };
+    case "after-clip-mockup":
+      return { type: "clipMockup", id: point.clipMockupId };
+  }
+};
+
+export const insertionPointAfterKey = (item: Anchor): InsertionPoint => {
+  switch (item.type) {
+    case "clip":
+      return { type: "after-clip", databaseClipId: item.id };
+    case "chapter":
+      return { type: "after-chapter", chapterId: item.id };
+    case "clipMockup":
+      return { type: "after-clip-mockup", clipMockupId: item.id };
+  }
+};
+
+const tableOf = { clip: clips, chapter: chapters, clipMockup: clipMockups };
+
+const archivedOrder = (db: Database, videoId: string, anchor: Anchor) => {
+  const table = tableOf[anchor.type];
+  return dbCall(() =>
+    db
+      .select({ order: table.order })
+      .from(table)
+      .where(and(eq(table.id, anchor.id), eq(table.videoId, videoId)))
+      .limit(1)
+  ).pipe(Effect.map((rows) => rows[0]?.order));
+};
+
 /**
  * The orders a Clip saved at `insertionPoint` goes between. A save never
  * fails because of its insertion point (#2163): one naming an archived item
@@ -82,35 +121,15 @@ const ordersAroundInsertionPoint = Effect.fn("ordersAroundInsertionPoint")(
     db: Database,
     videoId: string,
     allItems: readonly TimelineKey[],
-    insertionPoint: Extract<
-      ClipServiceEvent,
-      { type: "append-clips" }
-    >["input"]["insertionPoint"]
+    insertionPoint: InsertionPoint
   ) {
     if (insertionPoint.type === "start")
       return { prevOrder: null, nextOrder: allItems[0]?.order ?? null };
 
-    const type = insertionPoint.type === "after-clip" ? "clip" : "chapter";
-    const id =
-      insertionPoint.type === "after-clip"
-        ? insertionPoint.databaseClipId
-        : insertionPoint.chapterId;
-    const index = allItems.findIndex((i) => i.type === type && i.id === id);
-    if (index !== -1)
-      return {
-        prevOrder: allItems[index]!.order,
-        nextOrder: allItems[index + 1]?.order ?? null,
-      };
-
-    const table = type === "clip" ? clips : chapters;
-    const archived = yield* dbCall(() =>
-      db
-        .select({ order: table.order })
-        .from(table)
-        .where(and(eq(table.id, id), eq(table.videoId, videoId)))
-        .limit(1)
-    );
-    const order = archived[0]?.order;
+    const anchor = anchorOf(insertionPoint);
+    const order =
+      allItems.find((i) => i.type === anchor.type && i.id === anchor.id)
+        ?.order ?? (yield* archivedOrder(db, videoId, anchor));
     if (order === undefined)
       return { prevOrder: allItems.at(-1)?.order ?? null, nextOrder: null };
     return {
