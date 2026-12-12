@@ -26,6 +26,7 @@ import { ClipMockupPlayer } from "./clip-mockup-player";
 import { MonitorSpeaker, VideoOffIcon, Workflow } from "lucide-react";
 import { diagramChannel } from "@/lib/diagram-protocol";
 import { usePopupOpen } from "../hooks/use-popup-open";
+import { useShownFilming } from "../hooks/use-shown-filming";
 import { useEditorVideoMenu } from "../editor-video-menu";
 import { useContextSelector } from "use-context-selector";
 import { VideoEditorContext } from "../video-editor-context";
@@ -131,7 +132,7 @@ export const VideoPlayerPanel = () => {
     VideoEditorContext,
     (ctx) => ctx.isTeleprompterConnected
   );
-  const filming = useContextSelector(VideoEditorContext, (ctx) => ctx.filming);
+  const filming = useShownFilming();
   const isDiagramPlaygroundOpen = usePopupOpen(diagramChannel);
   const items = useContextSelector(VideoEditorContext, (ctx) => ctx.items);
   const fsData = useContextSelector(VideoEditorContext, (ctx) => ctx.fsData);

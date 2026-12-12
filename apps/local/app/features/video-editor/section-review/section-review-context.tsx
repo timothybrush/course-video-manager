@@ -57,7 +57,7 @@ const SectionReviewContext = createContext<SectionReview | null>(null);
 const NO_COMMENTS: [] = [];
 const neverChanges = () => () => {};
 
-const useHydrated = () =>
+export const useHydrated = () =>
   useSyncExternalStore(
     neverChanges,
     () => true,
